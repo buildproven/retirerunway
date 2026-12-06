@@ -8,6 +8,7 @@ import type {
 } from '@modelcontextprotocol/server'
 import { authorizeMcpRequest } from '@/mcp/http-auth'
 import { createPlanServer } from '@/mcp/server'
+import { attachServedSkills } from '@/mcp/skills'
 
 // review_plan and rank_levers run many projections (REQ-MCP-69).
 export const maxDuration = 60
@@ -34,8 +35,9 @@ function noChangeNotifications(
 }
 
 /** The plan server, advertising only what a stateless instance can serve. */
-function createHostedServer(): McpServer {
+async function createHostedServer(): Promise<McpServer> {
   const server = createPlanServer()
+  await attachServedSkills(server) // Skills extension: the plugin's SKILL.md
   server.server.registerCapabilities(
     noChangeNotifications(server.server.getCapabilities())
   )

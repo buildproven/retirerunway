@@ -136,6 +136,18 @@ otherwise `us_bond`; a Treasury name is `us_bond`. Only a holding no rule
 matches defaults to `us_equity`, with a warning.
 Parsing never throws to the UI; malformed rows are skipped with warnings. IDs are
 content-derived and stable.
+A holdings summary pasted as Markdown tables (the text Claude's Personal
+Finance gives from Plaid: a `## <account> ••1234 — $balance` heading per
+account and a Ticker/Fund/Shares/Price/Value/Cost table) imports like a CSV
+(`src/engine/holdings-paste.ts`): masked account numbers are dropped, a fund
+with no ticker gets a symbol from its name, a cash or not-itemized line is
+cash, and a heading balance $1 or more above the listed holdings is added as
+cash with a warning. With an as-of date, a BlackRock LifePath Index fund is
+split into a stock part and a bond part from the fund's published glide path
+(`src/engine/target-date.ts`: 99% stock 30+ years out, 71% at 10, 59% at 5,
+40% at and after the target year, linear between; prospectus supplement Form
+497K, 2026), so the stock share does not read high; other target-date funds
+still count as stock with a warning. A fund named "Equity Index" is US stock.
 
 ### FR-14 Portfolio analysis tools
 
@@ -437,7 +449,8 @@ caller passes. It returns a status (`on_plan`, `on_schedule`,
 recommended trades, each scheduled sale's status, and ranked recommendations
 with the trades by account and estimated tax. Sales come from unprotected
 accounts, tax-advantaged first, from one shared pool so no dollar is sold
-twice; a scheduled chunk is capped at the stock dollars still above target.
+twice; within a tier a sale is spread over the funds in proportion to their
+size, so the mix is kept and the largest (core) fund is never emptied first; a scheduled chunk is capped at the stock dollars still above target.
 Nothing is traded: the owner reviews and places every order. `get_briefing`
 suggests `plan_check` (or setting `planRules`) once a profile and snapshot are
 saved (REQ-MCP-47).
@@ -709,7 +722,9 @@ to the target 10 years later), a rising path (20 points lower at retirement,
 constant target, on the worse of long-run and forecast returns, and proposes
 the best path only when it beats the constant share by more than 1 point.
 With a path saved, plan_check measures drift against the path's share at the
-owner's age.
+owner's age; with a safe ladder (REQ-MCP-76) also saved, that share is of the
+money outside the ladder (the portfolio less the ladder's cost today), as the
+projection applies it.
 
 **Balances from an aggregator (REQ-MCP-72).** `import_balances` reads a
 net-worth list pasted from Empower or another aggregator (one account per
@@ -864,6 +879,37 @@ Jan 2029 for 2039). `tipsGapYears(asOfDate)` lists the years still missing;
 bracket alternative (extra July 2036 and February 2040 TIPS), and
 `plan_check` labels such a rung "hold it in short Treasuries and buy at the
 January auction" instead of naming a TIPS that does not exist.
+
+**Cross-check with other AI models (REQ-MCP-88).** `cross_check` asks a
+web-searching model (Perplexity Sonar, with sources), a second model family
+(Google Gemini) and a reviewer (OpenAI GPT) the same research question
+through Vercel AI Gateway (OIDC on Vercel, AI_GATEWAY_API_KEY elsewhere;
+models set by CROSS_CHECK_SEARCH_MODEL, CROSS_CHECK_SECOND_MODEL and
+CROSS_CHECK_REVIEWER_MODEL). The reviewer reads both answers with the
+owner's context and lists agreements, disagreements, stale figures and what
+both missed. One model failing does not stop the others. It computes and
+saves nothing: every figure it returns is a lead to confirm on its dated
+source page before it is quoted or saved.
+
+**Skills over MCP (REQ-MCP-90).** Both entries (stdio and the hosted route)
+also serve the plugin's own `skills/retire-runway/SKILL.md` through the MCP
+Skills extension (`io.modelcontextprotocol/skills`, public beta), read from
+that file at start so there is one source of truth. Clients list it as
+`retire-runway:retire-runway` without installing the plugin. Only `SKILL.md`
+is served. If the file cannot be read the tools still serve and the error is
+logged.
+
+**Moving as a lever (REQ-MCP-89).** Profile `relocation` {age, place,
+stateTaxRate, stateExemptsRetirementIncome, standardDeduction,
+retirementExclusions} replaces the state income tax rules from the move
+age; `propertyTaxAnnual` holds the current home's bill. `LOCATIONS`
+(src/engine/locations.ts) keeps each state's retiree income tax rules,
+average effective property tax rate and median home value with sources and
+dates (IL, NC, SC, TN, GA, FL; Australia and Portugal research only).
+`compare_locations` compares staying with moving to up to four states at an
+age: a home sale at the new price, the property tax change and the new
+state's income tax, warning when a place's figures are over 12 months old.
+Insurance and other living costs are named as not included.
 
 The ranked list of what is covered and what is not is `docs/GAP-REVIEW.md`.
 

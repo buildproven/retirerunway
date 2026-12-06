@@ -85,6 +85,57 @@ describe('REQ-MCP-83: job change and the Rule of 55', () => {
     )
   })
 
+  it('REQ-MCP-83 moves the old 401(k) in the first projected year for a change at the current age', () => {
+    // The projection starts at currentAge + 1; a change made this year must
+    // still move the old plan out of reach of the Rule of 55.
+    const now = { ...profile, currentAge: 53 }
+    const ira = projectRetirement(
+      p,
+      { ...now, jobChange: { age: 53, oldPlan: 'ira' } },
+      run
+    )
+    expect(yearAt(ira, 54).endBalances.ira).toBeGreaterThan(1_000_000)
+    // That year's $20k of savings go to the new employer's plan, not the IRA.
+    expect(yearAt(ira, 54).endBalances.employerPlan).toBeGreaterThan(19_000)
+    expect(yearAt(ira, 54).endBalances.employerPlan).toBeLessThan(30_000)
+    expect(ira.expectedPath.lifetimePenalty).toBeGreaterThan(0)
+    // A change already past is not applied, and the warning says so.
+    expect(
+      projectionWarnings(p, {
+        ...now,
+        jobChange: { age: 52, oldPlan: 'leave' },
+      }).some(w => w.includes('is before the current age 53'))
+    ).toBe(true)
+    const rolled = projectRetirement(
+      p,
+      { ...now, jobChange: { age: 53, oldPlan: 'rollIn' } },
+      run
+    )
+    expect(rolled.expectedPath.lifetimePenalty).toBe(0)
+  })
+
+  it('REQ-MCP-83 does not tag the new plan as 457(b) after the old one moves to an IRA', () => {
+    // The old 457(b) part moves with the old plan; the new 401(k) savings
+    // must still carry the 10% penalty before 59 1/2.
+    const short = { ...profile, targetRetirementAge: 54, separationAge: 54 }
+    const change = { age: 51, oldPlan: 'ira' as const }
+    const all401k = projectRetirement(
+      portfolio(account('k', '401k', 600_000)),
+      { ...short, jobChange: change },
+      run
+    )
+    const with457 = projectRetirement(
+      portfolio(account('k', '401k', 500_000), account('g', '457b', 100_000)),
+      { ...short, jobChange: change },
+      run
+    )
+    expect(all401k.expectedPath.lifetimePenalty).toBeGreaterThan(0)
+    expect(with457.expectedPath.lifetimePenalty).toBeCloseTo(
+      all401k.expectedPath.lifetimePenalty,
+      0
+    )
+  })
+
   it('REQ-MCP-83 treats a plan left behind before 55 like an IRA, and at 55 or later as open', () => {
     const early = projectRetirement(
       p,

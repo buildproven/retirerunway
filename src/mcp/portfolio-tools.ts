@@ -19,6 +19,12 @@ import { generateTradePlan } from '../engine/trade-plan'
 import { runMonteCarlo } from '../engine/monte-carlo'
 import { applyScenario, compareScenarios } from '../engine/scenario-comparison'
 import {
+  LOCATIONS,
+  LOCATION_STALE_MONTHS,
+  locationFiguresStale,
+  moveScenario,
+} from '../engine/locations'
+import {
   ClaimingError,
   DEFAULT_CLAIM_AGES,
   exploreClaimingAges,
@@ -92,6 +98,7 @@ import { openDataStore } from './git-store'
 import { UserStoreError, snapshotPortfolio } from './user-store'
 import {
   importPositionsInput,
+  compareLocationsInput,
   compareScenariosInput,
   planCheckInput,
   exploreClaimingAgesInput,
@@ -424,7 +431,7 @@ export function registerPortfolioTools(server: McpServer): void {
     {
       title: 'Import brokerage positions',
       description:
-        'Parse a Fidelity, Schwab, Vanguard or generic positions CSV into a portfolio. Pass the CSV text and, when known, asOfDate (YYYY-MM-DD). Without asOfDate the export date in the CSV is used; when there is none the portfolio has no as-of date and a warning asks for one. With save: true the portfolio (as-of date required, account numbers removed) is also stored locally as the snapshot for that date.',
+        'Parse a Fidelity, Schwab, Vanguard or generic positions CSV, or a holdings summary pasted as Markdown tables (the text Claude\'s Personal Finance gives from Plaid: one "## <account> — $balance" heading per account with a Ticker/Fund/Shares/Price/Value table; a balance above the listed holdings is added as cash), into a portfolio. A BlackRock LifePath Index fund is split into its stock and bond parts from the fund\'s published glide path at the as-of date. Pass the CSV text and, when known, asOfDate (YYYY-MM-DD). Without asOfDate the export date in the CSV is used; when there is none the portfolio has no as-of date and a warning asks for one. With save: true the portfolio (as-of date required, account numbers removed) is also stored locally as the snapshot for that date.',
       inputSchema: importPositionsInput,
     },
     async args => {
@@ -436,10 +443,10 @@ export function registerPortfolioTools(server: McpServer): void {
           },
         ])
       }
-      const parsed = parsePortfolioCSV(args.csv)
       const csvDate =
         args.asOfDate === undefined ? findCsvExportDate(args.csv) : undefined
       const asOfDate = args.asOfDate ?? csvDate
+      const parsed = parsePortfolioCSV(args.csv, { asOfDate })
       const asOfDateSource: AsOfDateSource =
         args.asOfDate !== undefined
           ? 'input'
@@ -772,6 +779,128 @@ export function registerPortfolioTools(server: McpServer): void {
     }
   )
 
+  // REQ-MCP-89: moving to another state as a lever.
+  server.registerTool(
+    'compare_locations',
+    {
+      title: 'Compare moving to other states',
+      description:
+        "Compare staying put with moving to up to four places at an age (default the retirement age), on the same portfolio and seed. Places are ids: IL, NC, SC, TN, GA, FL (default NC, SC, TN, GA); AU and PT are research only for now. Each move sells the current home at its saved value (6% costs), buys at homePrices[id] (default the state's median home value), changes property tax from currentPropertyTax (default profile.propertyTaxAnnual) to the new price times the state's average rate, and applies the state's income tax rules on retirement income from that age. Returns each place's figures with sources and dates, the comparison (success rate, median balance by age, lifetime tax) and charts. State averages hide big county differences, and homeowners insurance and other living costs are not included: name them when you report.",
+      inputSchema: compareLocationsInput,
+    },
+    async args => {
+      const inputs = await resolveInputs('compare_locations', args)
+      if (!inputs.ok) return errorResult(inputs.errors)
+      const { portfolio, profile, savedData } = inputs
+      const ids = (args.places ?? ['NC', 'SC', 'TN', 'GA']).map(id =>
+        id.toUpperCase()
+      )
+      const errors: FieldError[] = []
+      for (const [index, id] of ids.entries()) {
+        const location = LOCATIONS[id]
+        if (location === undefined)
+          errors.push({
+            field: `places[${index}]`,
+            message: `unknown place "${id}": use one of ${Object.keys(LOCATIONS).join(', ')}`,
+          })
+        else if (!location.modelled)
+          errors.push({
+            field: `places[${index}]`,
+            message: `${location.name} is research only for now: ${location.notes.join(' ')}`,
+          })
+      }
+      const currentPropertyTax =
+        args.currentPropertyTax ?? profile.propertyTaxAnnual
+      if (currentPropertyTax === undefined)
+        errors.push({
+          field: 'currentPropertyTax',
+          message:
+            'property tax on the current home is needed: pass currentPropertyTax or save profile.propertyTaxAnnual',
+        })
+      if (profile.home === undefined)
+        errors.push({
+          field: 'profile.home',
+          message:
+            'a move sells the current home: save profile.home.estimatedValue first',
+        })
+      if (errors.length > 0 || currentPropertyTax === undefined)
+        return errorResult(errors)
+      const age = args.age ?? profile.targetRetirementAge
+      const places = ids.map(id => LOCATIONS[id]!)
+      // Place ids are case-insensitive, so the home price keys are too.
+      const homePrices: Record<string, number> = Object.fromEntries(
+        Object.entries(args.homePrices ?? {}).map(([id, price]) => [
+          id.toUpperCase(),
+          price,
+        ])
+      )
+      const scenarios = places.map(location =>
+        moveScenario(location, {
+          age,
+          currentPropertyTax,
+          ...(homePrices[location.id] === undefined
+            ? {}
+            : { homePrice: homePrices[location.id] }),
+        })
+      )
+      const seed = args.seed ?? MONTE_CARLO_DEFAULTS.DEFAULT_SEED
+      const comparison = compareScenarios(portfolio, profile, scenarios, {
+        seed,
+      })
+      const asOfDate = portfolio.asOfDate
+      const output = {
+        warnings: [
+          ...projectionWarnings(portfolio, profile),
+          'homeowners insurance, utilities, sales tax and other living costs are not in these moves; state averages hide big county differences',
+          ...places
+            .filter(p => locationFiguresStale(p.asOf, asOfDate))
+            .map(
+              p =>
+                `${p.name} figures are from ${p.asOf}, over ${LOCATION_STALE_MONTHS} months old: refresh them`
+            ),
+        ],
+        moveAge: age,
+        places: places.map((p, index) => ({
+          id: p.id,
+          name: p.name,
+          homePrice: homePrices[p.id] ?? p.medianHomeValue,
+          propertyTaxRate: p.propertyTaxRate,
+          annualHousingCostChange:
+            scenarios[index]?.changes.homeSale?.annualHousingCostChange,
+          stateTaxRate: p.stateTaxRate,
+          exemptsRetirementIncome: p.exemptsRetirementIncome,
+          retirementExclusions: p.retirementExclusions,
+          asOf: p.asOf,
+          sources: p.sources,
+          notes: p.notes,
+        })),
+        planningAge: comparison.planningAge,
+        scenarios: comparison.scenarios.map(
+          ({ profile: _profile, ...rest }) => rest
+        ),
+        charts: comparison.charts,
+      }
+      return jsonResult({
+        ...output,
+        provenance: stamp(
+          'compare_locations',
+          { ...args, portfolio, profile },
+          output,
+          {
+            seed,
+            assumptions: {
+              asOfDate,
+              model: 'project_retirement',
+              dollars: "today's dollars",
+              sellingCostRate: 0.06,
+              ...savedAssumption(savedData),
+            },
+          }
+        ),
+      })
+    }
+  )
+
   server.registerTool(
     'compare_retirement_scenarios',
     {
@@ -1093,7 +1222,7 @@ export function registerPortfolioTools(server: McpServer): void {
               cashBuffer:
                 'cash balances, cash and money market holdings, CDs and bufferSymbols, in years of spending at targetRetirementAge',
               salesFrom:
-                'accounts outside protectedAccountTypes, tax-advantaged before taxable, larger lots first',
+                'accounts outside protectedAccountTypes, tax-advantaged before taxable, spread over the funds in proportion to their size',
               taxableGainRate:
                 profile.federalTaxBracket ??
                 PLAN_CHECK_DEFAULTS.taxableGainRate,

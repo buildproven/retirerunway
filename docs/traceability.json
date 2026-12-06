@@ -140,7 +140,9 @@
         "src/engine/stable-id.ts",
         "src/components/upload-step.tsx",
         "src/components/manual-entry-form.tsx",
-        "src/app/api/plaid"
+        "src/app/api/plaid",
+        "src/engine/holdings-paste.ts",
+        "src/engine/target-date.ts"
       ],
       "tests": [
         "src/engine/__tests__/csv-parser.test.ts",
@@ -150,7 +152,9 @@
         "src/engine/__tests__/plaid-mapper.test.ts",
         "src/engine/__tests__/stable-id.test.ts",
         "src/components/__tests__/upload-step.behavior.test.tsx",
-        "src/app/api/plaid/__tests__/auth-boundary.test.ts"
+        "src/app/api/plaid/__tests__/auth-boundary.test.ts",
+        "src/engine/__tests__/holdings-paste.test.ts",
+        "src/engine/__tests__/target-date.test.ts"
       ]
     },
     {
@@ -352,6 +356,7 @@
         "src/mcp/user-store.ts",
         "src/mcp/user-data-tools.ts",
         "src/mcp/instructions.ts",
+        "src/mcp/skills.ts",
         "src/mcp/plan-notes.ts",
         "src/mcp/git-store.ts",
         "src/mcp/github-app-token.ts",
@@ -392,6 +397,8 @@
         "src/engine/withdrawal-order.ts",
         "src/engine/balance-sheet.ts",
         "src/mcp/tool-door.ts",
+        "src/mcp/cross-check.ts",
+        "src/engine/locations.ts",
         "src/mcp/profile-patch.ts",
         "src/engine/safe-ladder.ts",
         "src/engine/asset-classes.ts"
@@ -450,12 +457,16 @@
         "src/engine/__tests__/asset-classes.test.ts",
         "src/engine/__tests__/debt-and-annuity.test.ts",
         "src/engine/__tests__/stress-tests.test.ts",
+        "src/engine/__tests__/relocation.test.ts",
+        "src/mcp/__tests__/compare-locations-tool.test.ts",
+        "src/mcp/__tests__/cross-check.test.ts",
         "src/engine/__tests__/tips-gap.test.ts",
         "src/engine/__tests__/asset-location.test.ts",
         "src/engine/__tests__/reverse-mortgage.test.ts",
         "src/engine/__tests__/law-tables.test.ts",
         "src/engine/__tests__/law-tables.test.ts",
-        "src/engine/__tests__/job-change.test.ts"
+        "src/engine/__tests__/job-change.test.ts",
+        "src/mcp/__tests__/skills-extension.test.ts"
       ]
     },
     {

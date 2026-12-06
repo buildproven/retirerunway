@@ -12,6 +12,7 @@ import {
 } from '../portfolio-math'
 import { runCustomScenario } from '../scenarios'
 import { runMonteCarlo } from '../monte-carlo'
+import { projectRetirement } from '../retirement-projection'
 import { UserProfileSchema } from '../../lib/validation-schemas'
 
 // ---------------------------------------------------------------------------
@@ -278,6 +279,42 @@ describe('homeSale', () => {
     const age55 = result.projections.find(p => p.age === 55)
     expect(age55?.cashInflow).toBe(300000)
     expect(age55?.endBalance).toBe(1_300_000)
+  })
+
+  it('a sale set for the current age or earlier lands in the first projected year', () => {
+    // Projections start at currentAge + 1, so a sale at the current age
+    // (a move now, or a saved sale the owner has aged into) never added its
+    // proceeds while the mortgage payment still stopped at the sale age.
+    const now: UserProfile = {
+      ...profile,
+      homeSale: { ...profile.homeSale!, age: base.currentAge },
+    }
+    const proceeds = homeSaleAt(now, AS_OF)!.netProceeds
+    expect(proceeds).toBeGreaterThan(250000)
+    expect(cashInflowAt(now, 54, AS_OF)).toBe(proceeds)
+    expect(cashInflowAt(now, 55, AS_OF)).toBe(0)
+    const flatRun = runCustomScenario(portfolio(1_000_000), now, flat)
+    const age54 = flatRun.projections.find(p => p.age === 54)
+    expect(age54?.cashInflow).toBe(proceeds)
+    expect(age54?.endBalance).toBe(1_000_000 + proceeds)
+    const projected = projectRetirement(portfolio(1_000_000), now, {
+      paths: 1,
+    })
+    const first = projected.expectedPath.years.find(y => y.age === 54)!
+    expect(first.endBalances.taxable).toBeGreaterThan(proceeds * 0.9)
+    // A sale age already passed (a move built for an earlier age) also lands
+    // in the first projected year, as the payment has already stopped.
+    const past: UserProfile = {
+      ...profile,
+      homeSale: { ...profile.homeSale!, age: base.currentAge - 1 },
+    }
+    expect(mortgagePaymentEndAge(past, AS_OF)).toBe(52)
+    expect(cashInflowAt(past, 54, AS_OF)).toBe(
+      homeSaleAt(past, AS_OF)!.netProceeds
+    )
+    // A sale set for a later age is unchanged.
+    expect(cashInflowAt(profile, 54, AS_OF)).toBe(0)
+    expect(cashInflowAt(profile, 55, AS_OF)).toBe(300000)
   })
 
   it('a sale that costs cash lowers the portfolio', () => {

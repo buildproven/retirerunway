@@ -23,8 +23,10 @@ const repoRoot = resolve(__dirname, '..', '..', '..')
 const TOOL_NAMES = [
   'analyze_plan',
   'build_plan',
+  'compare_locations',
   'compare_plans',
   'compare_retirement_scenarios',
+  'cross_check',
   'delete_user_data',
   'earliest_retirement',
   'explain_change',
@@ -60,8 +62,10 @@ const TOOL_NAMES = [
 const REQUIRED_ARGUMENTS: Record<string, string[]> = {
   analyze_plan: ['scenario'],
   build_plan: ['intake'],
+  compare_locations: [],
   compare_plans: ['current', 'previous'],
   compare_retirement_scenarios: ['scenarios'],
+  cross_check: ['question'],
   delete_user_data: ['confirm'],
   explain_change: [],
   explore_claiming_ages: [],
@@ -200,7 +204,7 @@ afterAll(async () => {
 })
 
 describe('REQ-MCP-1: plan MCP server tools and strict schemas', () => {
-  it('REQ-MCP-1 lists exactly the thirty-two plan, portfolio and user data tools, each with a strict input schema', async () => {
+  it('REQ-MCP-1 lists exactly the thirty-four plan, portfolio and user data tools, each with a strict input schema', async () => {
     const { tools } = await client.listTools()
     expect(tools.map(tool => tool.name).sort()).toEqual(TOOL_NAMES)
     for (const tool of tools) {

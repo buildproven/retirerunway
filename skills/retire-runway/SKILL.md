@@ -539,8 +539,11 @@ Plan tools (a retirement-transition plan from intake values):
 Portfolio tools (holdings and tax strategy):
 
 - `import_positions`: parse a Fidelity, Schwab, Vanguard or generic positions
-  CSV text (read it from the user's attachment). Pass `asOfDate` when the CSV
-  has no export date. `save: true` saves the snapshot with account numbers
+  CSV text (read it from the user's attachment), or a holdings summary the
+  user pastes from Claude's Personal Finance (Markdown tables, one heading
+  per account); pass the text as `csv` unchanged. Pass `asOfDate` when the
+  text has no export date; with it, LifePath Index funds are split into stock
+  and bonds. `save: true` saves the snapshot with account numbers
   removed.
 - `portfolio_analysis`: risk score, scenarios, CD ladder, alerts and the
   seeded Monte Carlo.
@@ -565,6 +568,14 @@ Portfolio tools (holdings and tax strategy):
 - `project_retirement`: the v2 projection to age 95 with charts ready to draw.
 - `compare_retirement_scenarios`: the current plan and up to four what-ifs on
   the v2 model, side by side, with charts.
+- `compare_locations`: staying put against moving to up to four states at an
+  age (a home sale at the new price, the property tax change and the new
+  state's income tax on retirement income), with each state's sources and
+  dates. State averages only; insurance and other living costs not included.
+- `cross_check`: a second opinion on a research question from Perplexity (with
+  sources), Google Gemini and a GPT reviewer; leads to confirm on dated
+  sources before quoting or saving any figure. Use it before recommending a
+  strategy and when refreshing market data.
 - `spending_guardrails`: a monthly can-spend figure with the portfolio values
   that trigger a cut or a raise.
 - `explore_roth_conversions`: conversion strategies side by side, with IRMAA

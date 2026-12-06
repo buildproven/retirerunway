@@ -355,4 +355,54 @@ describe('REQ-MCP-47 plan check', () => {
       checkPlan(portfolio, profile, { targetEquityShare: 1.2 }, '2026-11-20')
     ).toThrow('from 0 to 1')
   })
+  it('REQ-MCP-71 with a safe ladder saved, the glide share is of the money outside the ladder, as the projection runs it', () => {
+    // $1,000,000 with $800K stocks; the ladder costs $100K today (one rung at 60, yield 0).
+    // 60% of the other $900K is $540K of stocks, 54% of the whole; $260K is above it.
+    const withLadder: UserProfile = {
+      ...profile,
+      glidePath: [{ age: 53, equityShare: 0.6 }],
+      safeLadder: {
+        instrument: 'tips',
+        accountType: '401k',
+        rungs: [{ age: 60, amount: 100_000, yield: 0 }],
+      },
+    }
+    const r = checkPlan(
+      portfolio,
+      withLadder,
+      { targetEquityShare: 0.25, minCashBufferYears: 0 },
+      '2026-11-20'
+    )
+    expect(r.measures.targetEquityShare).toBeCloseTo(0.54, 10)
+    expect(r.measures.excessEquity).toBeCloseTo(260_000, 6)
+    // Without the ladder the same path is a share of the whole: $200K above 60%.
+    const noLadder = checkPlan(
+      portfolio,
+      { ...withLadder, safeLadder: undefined },
+      { targetEquityShare: 0.25, minCashBufferYears: 0 },
+      '2026-11-20'
+    )
+    expect(noLadder.measures.targetEquityShare).toBe(0.6)
+    expect(noLadder.measures.excessEquity).toBeCloseTo(200_000, 6)
+  })
+  it('REQ-MCP-47 a rebalance sale is spread over the stock funds in proportion, so the largest fund is not emptied first', () => {
+    // $800K stocks of $1M; 50% target: $300K to sell. The joint account is
+    // protected, so it comes from the 401(k)'s VOO $500K and VXUS $100K:
+    // 5/6 and 1/6 of $300K. Largest-first would have sold $300K of VOO alone.
+    const r = checkPlan(
+      portfolio,
+      profile,
+      {
+        targetEquityShare: 0.5,
+        protectedAccountTypes: ['brokerage'],
+        minCashBufferYears: 0,
+      },
+      '2026-11-20'
+    )
+    const sell = r.recommendations.find(rec => rec.kind === 'rebalance_sell')
+    expect(sell?.trades.map(t => [t.symbol, t.amount])).toEqual([
+      ['VOO', 250_000],
+      ['VXUS', 50_000],
+    ])
+  })
 })

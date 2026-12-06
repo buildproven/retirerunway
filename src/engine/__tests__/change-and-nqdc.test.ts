@@ -126,4 +126,20 @@ describe('REQ-MCP-57 NQDC payout from separation', () => {
       'NQDC payout starts when you leave the job (age 56)'
     )
   })
+
+  it('starts a separation payout in the first projected year when the gap starts now', () => {
+    // currentAge 54: the gap starting now is counted from 55, and so is
+    // the payout tied to it, in 5 installments from 55 to 59.
+    const now: UserProfile = {
+      ...base,
+      nqdcPayout: { startAge: 60, years: 5, onSeparation: true },
+      incomeGap: { startAge: 54, months: 6 },
+    }
+    const paid = [55, 56, 57, 58, 59, 60].map(age => payoutAt(now, age))
+    expect(paid.slice(0, 5).every(x => x > 0)).toBe(true)
+    expect(paid[5]).toBe(0)
+    expect(projectionWarnings(plan, now).join(' ')).toContain(
+      'NQDC payout starts when you leave the job (age 55)'
+    )
+  })
 })

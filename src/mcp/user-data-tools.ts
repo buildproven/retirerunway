@@ -12,6 +12,7 @@ import {
 import {
   MARKET_DATA_STALE_DAYS,
   marketDataAgeDays,
+  staleForecastsMessage,
 } from '../engine/market-assumptions'
 import { compareMarket } from '../engine/plan-policy'
 import type { UserProfile } from '../engine/types'
@@ -147,7 +148,12 @@ export function marketDataWarning(
   const data = profile?.marketData
   if (data === undefined) return undefined
   const age = marketDataAgeDays(data, today)
-  if (age <= MARKET_DATA_STALE_DAYS) return undefined
+  if (age <= MARKET_DATA_STALE_DAYS) {
+    const stale = staleForecastsMessage(data, today)
+    return stale === undefined
+      ? undefined
+      : { message: stale, fixWith: 'save_market_data' }
+  }
   return {
     message: `market data is from ${data.asOfDate} (${age} days old): search today's Treasury, TIPS and CD yields and the firms' stock forecasts, save them with save_market_data, then run review_plan so the recommendations follow current markets`,
     fixWith: 'save_market_data',

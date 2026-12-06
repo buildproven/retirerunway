@@ -671,6 +671,26 @@ export const userProfileSchema = z.strictObject({
       growthRate: finite.min(0).max(0.15).optional(),
     })
     .optional(),
+  // REQ-MCP-89: property tax on the current home and a move to another state.
+  propertyTaxAnnual: finite.min(0).max(1_000_000).optional(),
+  relocation: z
+    .strictObject({
+      age: wholeAge,
+      place: z.string().trim().min(1).max(60),
+      stateTaxRate: finite.min(0).max(0.15),
+      stateExemptsRetirementIncome: z.boolean().optional(),
+      standardDeduction: finite.min(0).max(1_000_000).optional(),
+      retirementExclusions: z
+        .array(
+          z.strictObject({
+            age: finite.min(18).max(120),
+            perPerson: finite.min(0).max(1_000_000),
+          })
+        )
+        .max(5)
+        .optional(),
+    })
+    .optional(),
   // REQ-MCP-60: one-off after-tax money at an age, today's dollars.
   lumpSums: z
     .array(
@@ -715,6 +735,17 @@ export const portfolioAnalysisInput = z.strictObject({
   profile: userProfileSchema.optional(),
   // As /api/v1/analyze: Monte Carlo runs unless turned off; the seed makes it reproducible.
   includeMonteCarlo: z.boolean().optional(),
+  seed: z.number().int().optional(),
+})
+
+// REQ-MCP-89: moving to another state as a lever.
+export const compareLocationsInput = z.strictObject({
+  places: z.array(z.string().trim().min(2).max(4)).min(1).max(4).optional(),
+  age: wholeAge.optional(),
+  homePrices: z.record(z.string(), finite.min(0).max(20_000_000)).optional(),
+  currentPropertyTax: finite.min(0).max(1_000_000).optional(),
+  portfolio: portfolioSchema.optional(),
+  profile: userProfileSchema.optional(),
   seed: z.number().int().optional(),
 })
 

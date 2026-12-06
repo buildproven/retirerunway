@@ -303,16 +303,25 @@ describe('propose_plan_rules: buffer, accounts, sales, inputs', () => {
     {
       expect(sales?.status).toBe('add')
       const added = forced.proposedRules.sellSchedule ?? []
-      expect(added.map(s => s.dueDate)).toEqual([
+      expect([...new Set(added.map(s => s.dueDate))]).toEqual([
         '2026-12-15',
         '2027-01-15',
         '2027-02-15',
       ])
+      // REQ-MCP-47: each month's sale is spread over the tax-advantaged stock
+      // funds in proportion (SPY $700K, FUND $120K, VXUS $40K), never the
+      // protected taxable VTI, and the largest fund is not emptied first.
+      expect(new Set(added.map(s => s.symbol))).toEqual(
+        new Set(['SPY', 'FUND', 'VXUS'])
+      )
       for (const sale of added) {
         expect(sale.amount % 1_000).toBe(0)
-        expect(sale.accountType).toBe('401k')
-        expect(sale.symbol).toBe('SPY')
+        expect(sale.accountType).not.toBe('brokerage')
       }
+      const by = (sym: string) =>
+        added.filter(s => s.symbol === sym).reduce((t, s) => t + s.amount, 0)
+      expect(by('SPY')).toBeGreaterThan(by('FUND'))
+      expect(by('FUND')).toBeGreaterThan(by('VXUS'))
       const after = checkPlan(
         portfolio,
         profile,

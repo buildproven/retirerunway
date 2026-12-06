@@ -144,6 +144,44 @@ describe('REQ-MCP-86: the standby line in the projection', () => {
     ).toBe(true)
   })
 
+  it('REQ-MCP-86 does not pay the mortgage again at a sale after the line paid it off', () => {
+    // The line opens at 64 and pays the mortgage off; the home is sold at
+    // 70. Once paid off, the old loan's payoff date (2035 or 2042) must not
+    // change anything: the sale repays the line, not the mortgage again.
+    const mortgage = {
+      balance: 150_000,
+      asOfDate: '2026-11-17',
+      rate: 0.03,
+      monthlyPayment: 1_000,
+      payoffDate: '2042-11-01',
+    }
+    const selling: UserProfile = {
+      ...profile,
+      mortgage,
+      reverseMortgage: { openAge: 64 },
+      homeSale: { age: 70 },
+    }
+    const paidEarlier: UserProfile = {
+      ...selling,
+      mortgage: { ...mortgage, payoffDate: '2035-12-01' },
+    }
+    expect(reverseMortgagePlan(selling, '2026-11-17')!.opens).toBe(true)
+    expect(reverseMortgagePlan(selling, '2026-11-17')!.mortgagePayoff).toBe(
+      reverseMortgagePlan(paidEarlier, '2026-11-17')!.mortgagePayoff
+    )
+    const totals = (p: UserProfile) =>
+      projectRetirement(portfolio, p, run).expectedPath.years.map(y => [
+        y.age,
+        Math.round(y.endBalances.total),
+      ])
+    const late = totals(selling)
+    const early = totals(paidEarlier)
+    const at70 = (rows: number[][]) => rows.find(r => r[0] === 70)![1]
+    expect(at70(late)).toBeGreaterThan(0)
+    expect(at70(late)).toBe(at70(early))
+    expect(late).toEqual(early)
+  })
+
   it('REQ-MCP-86 opens a line set for the current age in the first projected year', () => {
     // Both borrowers are 62 or older today, so the line could open now; the
     // projection starts at 65, so it must open there and cover shortfalls.

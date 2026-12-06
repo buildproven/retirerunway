@@ -20,8 +20,10 @@ const PRODUCTION_MCP_URL = 'https://retire-runway.vercel.app/api/mcp'
 const SKILL_TOOLS = [
   'analyze_plan',
   'build_plan',
+  'compare_locations',
   'compare_plans',
   'compare_retirement_scenarios',
+  'cross_check',
   'delete_user_data',
   'earliest_retirement',
   'explain_change',

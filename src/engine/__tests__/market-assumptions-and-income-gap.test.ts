@@ -213,6 +213,66 @@ describe('REQ-MCP-52 income gap', () => {
     )
   })
 
+  it('counts a gap starting at the current age or a fractional age in a projected whole year', () => {
+    const gap = { months: 12, severance: 100_000, monthlySpending: 5_000 }
+    const atNextAge = { ...base, incomeGap: { ...gap, startAge: 56 } }
+    // The projection starts at currentAge + 1 (56): a gap starting now
+    // (55) has its 12 months and its severance there, not dropped.
+    const now = { ...base, incomeGap: { ...gap, startAge: 55 } }
+    expect(year(now, 56).spending).toBe(60_000)
+    expect(year(now, 56).endBalances.total).toBe(
+      year(atNextAge, 56).endBalances.total
+    )
+    expect(year(now, 56).endBalances.total).not.toBe(
+      year(base, 56).endBalances.total
+    )
+    // A fractional start counts from its whole age, as lump sums do: all
+    // 12 months and the severance, not 6 months and no severance.
+    const half = { ...base, incomeGap: { ...gap, startAge: 56.5 } }
+    expect(year(half, 56).spending).toBe(60_000)
+    expect(year(half, 57).spending).toBe(0)
+    expect(year(half, 59).endBalances.total).toBe(
+      year(atNextAge, 59).endBalances.total
+    )
+    expect(projectionWarnings(portfolio, now).join(' ')).toContain(
+      'the job ends at 55 (counted from 56)'
+    )
+  })
+
+  it('opens the old 401(k) in the year a fractional gap start is counted', () => {
+    const plan = portfolioOf('401k', 500_000, 'us_bond')
+    const at = (startAge: number) =>
+      projectRetirement(
+        plan,
+        {
+          currentAge: 53,
+          targetRetirementAge: 62,
+          annualExpenses: 60_000,
+          incomeGap: { startAge, months: 12 },
+        },
+        { paths: 5 }
+      ).expectedPath.years.find(r => r.age === 56)
+    // Leaving at 56.5 is counted at 56, spending and the Rule of 55 alike.
+    expect(at(56.5)?.spending).toBe(60_000)
+    expect(at(56.5)?.taxes.penalty ?? 0).toBe(0)
+    expect(at(56.5)?.endBalances.total).toBe(at(56)?.endBalances.total)
+  })
+
+  it('keeps the 10% penalty when the job ends at 54 now and retirement is at 55', () => {
+    const plan = portfolioOf('401k', 500_000, 'us_bond')
+    const at55 = projectRetirement(
+      plan,
+      {
+        currentAge: 54,
+        targetRetirementAge: 55,
+        annualExpenses: 60_000,
+        incomeGap: { startAge: 54, months: 12 },
+      },
+      { paths: 5 }
+    ).expectedPath.years.find(r => r.age === 55)
+    expect(at55?.taxes.penalty ?? 0).toBeGreaterThan(0)
+  })
+
   it('opens the old 401(k) under the Rule of 55 only when the job ends at 55 or later', () => {
     const plan = portfolioOf('401k', 500_000, 'us_bond')
     const at = (startAge: number) =>

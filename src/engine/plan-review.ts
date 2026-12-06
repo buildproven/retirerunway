@@ -11,7 +11,11 @@ import { assetLocation, type AssetLocationResult } from './asset-location'
 import { lawTablesMessage } from './law-tables'
 import { MONTE_CARLO_DEFAULTS } from './config'
 import { projectRetirement } from './retirement-projection'
-import { MARKET_DATA_STALE_DAYS, marketDataAgeDays } from './market-assumptions'
+import {
+  MARKET_DATA_STALE_DAYS,
+  marketDataAgeDays,
+  staleForecastsMessage,
+} from './market-assumptions'
 import {
   proposePlanPolicy,
   type MarketComparison,
@@ -357,6 +361,11 @@ export function reviewPlan(
       dataToRefresh.push(
         `Market data is ${marketAge} days old (${profile.marketData.asOfDate}): refresh it with save_market_data`
       )
+    else {
+      const stale = staleForecastsMessage(profile.marketData, asOfDate)
+      if (stale !== undefined)
+        dataToRefresh.push(stale.charAt(0).toUpperCase() + stale.slice(1))
+    }
   }
   const ownerDecisions: string[] = []
   // REQ-MCP-81: stresses the base case leaves out.
@@ -542,8 +551,9 @@ export function reviewPlan(
         ]
       : []
 
-  // REQ-MCP-85: where stocks and bonds sit, on the newest snapshot.
-  const location = assetLocation(portfolio, profile)
+  // REQ-MCP-85: where stocks and bonds sit, on the newest snapshot, under
+  // the rules this review uses (the working rules with autoApplyRules).
+  const location = assetLocation(portfolio, reviewed)
 
   // REQ-MCP-78: the alternatives share is advice to act on, not a saved setting.
   const advisory = new Set(['altShare', 'incomeAnnuity'])

@@ -1,0 +1,48 @@
+# Plugin evals spend model usage, so this runs only when someone starts it by
+# hand. Never add push, pull_request or schedule triggers here.
+name: Plugin evals
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: 'Runs per case and arm'
+        default: '3'
+      max_cost_usd:
+        description: 'Hard cost ceiling in USD'
+        default: '10'
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+      - name: Validate plugin
+        run: claude plugin validate .
+      - name: Run evals
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          claude plugin eval . \
+            --trust-plugin \
+            --json results.json \
+            --threshold 0.8 \
+            --runs "${{ inputs.runs }}" \
+            --no-publish \
+            --max-cost-usd "${{ inputs.max_cost_usd }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: plugin-eval-results
+          path: |
+            results.json
+            evals/results/

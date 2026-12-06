@@ -6,7 +6,7 @@
 import { CdLadderError, planCdLadder, type CdLadderPlan } from './cd-ladder'
 import { baseExpensesAt, isLiquidAccount } from './portfolio-math'
 import { glideShareAt } from './retirement-projection'
-import { rungCost, tipsGapYears } from './safe-ladder'
+import { ladderCost, rungCost, tipsGapYears } from './safe-ladder'
 import type {
   Account,
   AccountType,
@@ -244,7 +244,7 @@ interface Lot {
   remaining: number
 }
 
-/** The lots a sale may come from: unprotected accounts, tax-advantaged first, larger first. */
+/** The lots a sale may come from: unprotected accounts, tax-advantaged first (larger first within a tier, for a stable order). */
 function saleLots(
   portfolio: Portfolio,
   protectedTypes: ReadonlySet<AccountType>,
@@ -270,6 +270,13 @@ function saleLots(
   )
 }
 
+/**
+ * REQ-MCP-31: a sale is spread over the lots of the first tax tier
+ * (tax-advantaged before taxable) in proportion to their size, so every fund
+ * shrinks by the same share and the mix is kept: the largest fund (often the
+ * core index fund) is never emptied first. A tier that cannot cover the rest
+ * is sold in full before the next tier.
+ */
 function takeFromLots(
   lots: Lot[],
   amount: number,
@@ -277,27 +284,39 @@ function takeFromLots(
 ): { trades: RecommendedTrade[]; filled: number } {
   const trades: RecommendedTrade[] = []
   let left = amount
-  for (const lot of lots) {
+  const tier = (lot: Lot) => (lot.account.accountType === 'brokerage' ? 1 : 0)
+  for (const t of [0, 1]) {
     if (left <= 0.005) break
-    const take = Math.min(left, lot.remaining)
-    if (take <= 0) continue
-    lot.remaining -= take
-    left -= take
-    const gainShare =
-      lot.holding.currentValue > 0
-        ? Math.max(0, 1 - lot.holding.costBasis / lot.holding.currentValue)
-        : 0
-    trades.push({
-      action: 'sell',
-      symbol: lot.holding.symbol,
-      accountName: lot.account.name,
-      accountType: lot.account.accountType,
-      amount: round2(take),
-      estimatedTax:
-        lot.account.accountType === 'brokerage'
-          ? round2(take * gainShare * gainRate)
-          : 0,
-    })
+    const group = lots.filter(lot => tier(lot) === t && lot.remaining > 0)
+    const total = group.reduce((sum, lot) => sum + lot.remaining, 0)
+    if (total <= 0) continue
+    const want = Math.min(left, total)
+    let given = 0
+    for (const [i, lot] of group.entries()) {
+      const take =
+        i === group.length - 1
+          ? Math.min(lot.remaining, want - given)
+          : Math.min(lot.remaining, round2((want * lot.remaining) / total))
+      if (take <= 0.005) continue
+      given += take
+      const gainShare =
+        lot.holding.currentValue > 0
+          ? Math.max(0, 1 - lot.holding.costBasis / lot.holding.currentValue)
+          : 0
+      lot.remaining -= take
+      trades.push({
+        action: 'sell',
+        symbol: lot.holding.symbol,
+        accountName: lot.account.name,
+        accountType: lot.account.accountType,
+        amount: round2(take),
+        estimatedTax:
+          lot.account.accountType === 'brokerage'
+            ? round2(take * gainShare * gainRate)
+            : 0,
+      })
+    }
+    left -= given
   }
   return { trades, filled: round2(amount - Math.max(0, left)) }
 }
@@ -405,11 +424,23 @@ export function checkPlan(
     throw new PlanCheckError('portfolio', 'has no value to measure')
 
   // REQ-MCP-71: with a glide path saved, the target is its share at your age.
-  const target = glideShareAt(
+  // The projection applies a glide share to the money outside a saved safe
+  // ladder (REQ-MCP-76), so it is measured here as that share of the rest.
+  const share = glideShareAt(
     profile.glidePath,
     profile.currentAge,
     rules.targetEquityShare
   )
+  const ladderToday =
+    profile.glidePath !== undefined &&
+    profile.glidePath.length > 0 &&
+    profile.safeLadder !== undefined
+      ? ladderCost(profile.safeLadder, profile.currentAge)
+      : 0
+  const target =
+    ladderToday > 0
+      ? (share * Math.max(0, totalValue - ladderToday)) / totalValue
+      : share
   const equityShare = equityValue / totalValue
   const drift = equityShare - target
   const excessEquity = equityValue - target * totalValue

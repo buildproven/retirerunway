@@ -261,7 +261,16 @@ describe('hosted MCP route and subscriptions/listen (FR-23, BUI-1944)', () => {
     expect(capabilities?.prompts).toBeDefined()
     expect(capabilities?.resources).toBeDefined()
     const { resources } = await client.listResources()
-    expect(resources.map(resource => resource.uri)).toEqual(['plan://profile'])
+    // The plan profile, plus the plugin's skill (Skills extension, REQ-MCP-90).
+    expect(resources.map(resource => resource.uri).sort()).toEqual([
+      'plan://profile',
+      'skill://retire-runway/SKILL.md',
+    ])
+    expect(
+      (capabilities as { extensions?: Record<string, unknown> }).extensions?.[
+        'io.modelcontextprotocol/skills'
+      ]
+    ).toBeDefined()
 
     const subscription = await client.listen(EVERY_CHANGE)
     expect(subscription.honoredFilter).toEqual({})

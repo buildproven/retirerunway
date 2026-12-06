@@ -84,6 +84,59 @@ export function marketDataMeans(data: MarketData): YearMeans & {
 }
 
 /** Whole days from the market data's date to `asOfDate`. */
+/**
+ * A firm's forecast older than this is stale even when the yields were saved
+ * today: Vanguard reruns its model every quarter and most firms publish
+ * yearly, so a forecast past six months has usually been replaced.
+ */
+export const FORECAST_STALE_DAYS = 180
+
+/** The saved stock and asset-class forecasts older than FORECAST_STALE_DAYS on asOfDate. */
+export function staleForecasts(
+  data: MarketData,
+  asOfDate: string
+): {
+  readonly source: string
+  readonly asOf: string
+  readonly ageDays: number
+}[] {
+  const to = Date.parse(`${asOfDate}T00:00:00Z`)
+  const seen = new Set<string>()
+  const stale: { source: string; asOf: string; ageDays: number }[] = []
+  const all = [
+    ...(data.stockForecasts ?? []).map(f => ({
+      source: f.source,
+      asOf: f.asOf,
+    })),
+    ...(data.assetForecasts ?? []).map(f => ({
+      source: `${f.source} (${f.name})`,
+      asOf: f.asOf,
+    })),
+  ]
+  for (const f of all) {
+    const from = Date.parse(`${f.asOf}T00:00:00Z`)
+    if (!Number.isFinite(from) || !Number.isFinite(to)) continue
+    const ageDays = Math.floor((to - from) / 86_400_000)
+    if (ageDays <= FORECAST_STALE_DAYS || seen.has(f.source)) continue
+    seen.add(f.source)
+    stale.push({ source: f.source, asOf: f.asOf, ageDays })
+  }
+  return stale
+}
+
+/** One line naming the stale forecasts, or undefined when none are stale. */
+export function staleForecastsMessage(
+  data: MarketData,
+  asOfDate: string
+): string | undefined {
+  const stale = staleForecasts(data, asOfDate)
+  if (stale.length === 0) return undefined
+  const list = stale
+    .map(f => `${f.source} from ${f.asOf} (${f.ageDays} days)`)
+    .join('; ')
+  return `forecasts older than ${FORECAST_STALE_DAYS} days drive the forecast returns: ${list}. Find each firm's latest edition (or a newer survey), save it with save_market_data, then run review_plan`
+}
+
 export function marketDataAgeDays(data: MarketData, asOfDate: string): number {
   const from = Date.parse(`${data.asOfDate}T00:00:00Z`)
   const to = Date.parse(`${asOfDate}T00:00:00Z`)

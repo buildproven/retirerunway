@@ -432,10 +432,23 @@ export function cashInflowAt(
 ): number {
   let inflow =
     age < profile.targetRetirementAge ? (profile.annualContributions ?? 0) : 0
-  if (profile.homeSale !== undefined && age === profile.homeSale.age) {
+  if (age === homeSaleYear(profile)) {
     inflow += homeSaleAt(profile, asOfDate)?.netProceeds ?? 0
   }
   return inflow
+}
+
+/**
+ * The projected age a homeSale's proceeds arrive, or undefined without one.
+ * Projections start at currentAge + 1, so a sale set for the current age (or
+ * earlier) lands in that first year, as a reverse mortgage opens then;
+ * otherwise its proceeds would never arrive while the mortgage payment and
+ * the housing cost change still applied.
+ */
+export function homeSaleYear(profile: UserProfile): number | undefined {
+  const sale = profile.homeSale
+  if (sale === undefined) return undefined
+  return Math.max(sale.age, profile.currentAge + 1)
 }
 
 /**

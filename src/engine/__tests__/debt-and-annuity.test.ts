@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { userProfileSchema } from '../../mcp/schemas'
 import { proposePlanPolicy } from '../plan-policy'
 import { reviewPlan } from '../plan-review'
-import { projectRetirement } from '../retirement-projection'
+import { projectRetirement, projectionWarnings } from '../retirement-projection'
 import type { Holding, Portfolio, UserProfile } from '../types'
 
 function holding(
@@ -176,6 +176,46 @@ describe('REQ-MCP-80: a lifetime income annuity', () => {
     ).toBe(true)
   })
 
+  it('REQ-MCP-80 buys an annuity set for the current age in the first projected year', () => {
+    // The projection starts at currentAge + 1, so an annuity bought "now"
+    // must be bought there, not dropped while the warning still lists it.
+    const older: UserProfile = {
+      ...profile,
+      currentAge: 65,
+      targetRetirementAge: 65,
+      separationAge: 65,
+      annualContributions: 0,
+      spouse: undefined,
+    }
+    const now = { ...annuity, purchaseAge: 65, joint: false }
+    const next = { ...annuity, purchaseAge: 66, joint: false }
+    const years = (a: typeof annuity) =>
+      projectRetirement(portfolio, { ...older, incomeAnnuity: a }, run)
+    const plain = projectRetirement(portfolio, older, run).expectedPath.years
+    const atNow = years(now)
+    const atNext = years(next)
+    const income = (ys: typeof plain, age: number) =>
+      (ys.find(y => y.age === age) as (typeof plain)[number]).otherIncome
+    expect(income(atNow.expectedPath.years, 67)).toBeGreaterThan(
+      income(plain, 67) + 10_000
+    )
+    expect(income(atNow.expectedPath.years, 67)).toBe(
+      income(atNext.expectedPath.years, 67)
+    )
+    expect(
+      projectionWarnings(portfolio, { ...older, incomeAnnuity: now }).some(w =>
+        w.includes('accounts at 66 (purchase age 65, counted as 66) buys')
+      )
+    ).toBe(true)
+    // A purchase age already past is never bought, and the warning says so.
+    expect(
+      projectionWarnings(portfolio, {
+        ...older,
+        incomeAnnuity: { ...annuity, purchaseAge: 62 },
+      }).some(w => w.startsWith('income annuity is ignored: purchase age 62'))
+    ).toBe(true)
+  })
+
   it('REQ-MCP-80 tests none, 25% and 50% at Social Security age with the joint quote for a couple', () => {
     const proposal = proposePlanPolicy(portfolio, profile, '2026-11-24', run)
     expect(proposal.annuityTest.purchaseAge).toBe(67)
@@ -222,5 +262,6 @@ describe('REQ-MCP-81: health cover rising faster than prices', () => {
       run
     )
     expect(own.stressTests.some(t => /^Health cover/.test(t.name))).toBe(false)
-  })
+    // Full plan reviews: over the 15s default on slow runners.
+  }, 60_000)
 })

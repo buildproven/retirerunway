@@ -26,8 +26,6 @@ if (inputAsOfDate !== undefined && !isCalendarDate(inputAsOfDate)) {
 }
 
 const csv = await readText(path)
-const result = parsePortfolioCSV(csv)
-
 // The as-of date is never read from the clock, so the same CSV gives the same
 // portfolio and hash on every day (NFR-01). Same order as import_positions:
 // SKILL_AS_OF_DATE, then the CSV export date, then none with a warning.
@@ -40,6 +38,7 @@ const asOfDateSource: AsOfDateSource =
     : csvAsOfDate !== undefined
       ? 'csv'
       : 'none'
+const result = parsePortfolioCSV(csv, { asOfDate })
 
 // ID is derived from CSV content — deterministic across runs on the same file.
 const portfolio = {

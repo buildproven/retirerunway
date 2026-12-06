@@ -30,6 +30,7 @@ import {
 import { registerPortfolioTools } from './portfolio-tools'
 import { SERVER_INSTRUCTIONS } from './instructions'
 import { registerUserDataTools } from './user-data-tools'
+import { registerCrossCheckTools } from './cross-check'
 import { recordTools, registerToolDoor } from './tool-door'
 import { jsonResult } from './result'
 
@@ -201,6 +202,7 @@ export function createPlanServer(): McpServer {
 
   registerPortfolioTools(server)
   registerUserDataTools(server, registry)
+  registerCrossCheckTools(server)
   registerToolDoor(server, registry)
 
   return server

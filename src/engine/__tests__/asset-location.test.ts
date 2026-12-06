@@ -104,6 +104,33 @@ describe('REQ-MCP-85: asset location', () => {
     expect(r.headline).toMatch(/^Asset location is fine/)
   })
 
+  it('REQ-MCP-85 follows the working rules the review auto-applies', () => {
+    // Taxable bonds with a gain: the engine protects the taxable account,
+    // and with autoApplyRules the review must not then propose selling them.
+    const gain = portfolio(
+      account('tax', 'brokerage', [
+        { ...holding('bnd', 'us_bond', 80_000), costBasis: 60_000 },
+      ]),
+      account('k', '401k', [holding('voo', 'us_equity', 500_000)])
+    )
+    const auto: UserProfile = {
+      ...profile,
+      goals: { autoApplyRules: true },
+    }
+    const review = reviewPlan(gain, auto, '2026-11-24', {
+      seed: 42,
+      paths: 100,
+    })
+    expect(review.rules.mode).toBe('auto')
+    // Without the working rules the same snapshot does swap taxable bonds.
+    expect(assetLocation(gain, profile).swaps.map(s => s.sellIn)).toContain(
+      'taxable'
+    )
+    expect(review.assetLocation.swaps.map(s => s.sellIn)).not.toContain(
+      'taxable'
+    )
+  })
+
   it('REQ-MCP-85 puts the swaps in the review actions', () => {
     const review = reviewPlan(p, profile, '2026-11-24', {
       seed: 42,

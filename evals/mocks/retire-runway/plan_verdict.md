@@ -1,0 +1,1 @@
+{"verdict":"CAUTION","headline":"CAUTION: success rate 84% at long-run returns, 71% at forecast returns.","successRateLongRun":0.84,"successRateForecast":0.71,"canSpendMonthly":7200,"reasons":["Forecast-return success rate 71% is below the 75% GO threshold."],"actions":["Test spending 5% lower with compare_retirement_scenarios."],"provenance":{"tool":"plan_verdict","seed":42}}

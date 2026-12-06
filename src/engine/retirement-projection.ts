@@ -20,6 +20,7 @@ import {
   calculateEquityFraction,
   calculatePortfolioValue,
   homeSaleAt,
+  homeSaleYear,
   mortgageBalanceAtYearStart,
   mortgagePaymentEndAge,
 } from './portfolio-math'
@@ -54,7 +55,9 @@ import type { FilingStatus } from './tax-brackets'
 import type {
   AccountType,
   GlidePoint,
+  IncomeAnnuity,
   Portfolio,
+  Relocation,
   UserProfile,
   WithdrawalOrder,
 } from './types'
@@ -415,6 +418,34 @@ function seniorsAt(ctx: Context, age: number): number {
 }
 
 /** REQ-MCP-55: true from the year after the owner's death (with a spouse). */
+/**
+ * REQ-MCP-89: retirement income excluded from state tax after a move, today's
+ * dollars: each living person gets the highest exclusion their age has
+ * reached.
+ */
+function retirementExclusionAt(
+  ctx: Context,
+  moved: Relocation,
+  age: number
+): number {
+  const entries = moved.retirementExclusions ?? []
+  const forAge = (personAge: number) =>
+    entries
+      .filter(e => personAge >= e.age)
+      .reduce((best, e) => Math.max(best, e.perPerson), 0)
+  const profile = ctx.profile
+  const scenario = profile.survivor
+  const spouseGone =
+    scenario !== undefined &&
+    scenario.deceased === 'spouse' &&
+    age > scenario.deathAge
+  const spouseAge = spouseAgeAt(profile, age)
+  return (
+    (ownerDeadAt(profile, age) ? 0 : forAge(age)) +
+    (spouseAge === undefined || spouseGone ? 0 : forAge(spouseAge))
+  )
+}
+
 function ownerDeadAt(profile: UserProfile, age: number): boolean {
   const scenario = profile.survivor
   return (
@@ -630,6 +661,19 @@ function longTermCareAt(
     : 0
 }
 
+/**
+ * REQ-MCP-80: the projected age an income annuity is bought. The first
+ * projected year is currentAge + 1, so a purchase at the current age
+ * happens then.
+ */
+function annuityPurchaseYear(
+  profile: UserProfile,
+  annuity: IncomeAnnuity
+): number {
+  const age = Math.floor(annuity.purchaseAge)
+  return age === profile.currentAge ? age + 1 : age
+}
+
 /** REQ-MCP-83: the old plan loses Rule of 55 access at a job change. */
 export function jobChangeClosesOldPlan(profile: UserProfile): boolean {
   const change = profile.jobChange
@@ -817,10 +861,35 @@ function taxFor(
   const federal =
     calculateOrdinaryTax(taxableOrdinary, ctx.filingStatus).total +
     calculateCapitalGainsTax(gains, taxableOrdinary, ctx.filingStatus)
-  const stateRate = ctx.profile.stateTaxRate ?? 0
-  const stateBase = ctx.profile.stateExemptsRetirementIncome
+  // REQ-MCP-89: after a move, the new state's rules apply.
+  const moved =
+    age !== undefined &&
+    ctx.profile.relocation !== undefined &&
+    age >= ctx.profile.relocation.age
+      ? ctx.profile.relocation
+      : undefined
+  const stateRate = moved?.stateTaxRate ?? ctx.profile.stateTaxRate ?? 0
+  const exempt =
+    moved === undefined
+      ? ctx.profile.stateExemptsRetirementIncome === true
+      : moved.stateExemptsRetirementIncome === true
+  const fullBase = exempt
     ? w.nqdc + other + w.taxable * gainFraction
     : preTax + w.nqdc + pension + other + w.taxable * gainFraction
+  const stateBase =
+    moved === undefined || age === undefined
+      ? fullBase
+      : Math.max(
+          0,
+          fullBase -
+            (exempt
+              ? 0
+              : Math.min(
+                  preTax + pension,
+                  retirementExclusionAt(ctx, moved, age) * inflation
+                )) -
+            (moved.standardDeduction ?? 0) * inflation
+        )
   return {
     federal: federal * inflation + stackedTax,
     state: stateRate * stateBase,
@@ -1001,6 +1070,24 @@ function stepYear(
   // REQ-MCP-52/55: after the owner's death the survivor's spending and health
   // cover replace the income gap's, so the gap ends with the death.
   const gap = ownerDead ? 0 : gapShareAt(profile, age)
+  // REQ-MCP-83: an old plan moved to an IRA, or left behind before 55,
+  // loses the Rule of 55; it is then open only from 59 1/2, like an IRA.
+  // The projection's first year is currentAge + 1, so a change at the
+  // current age moves the plan in that first year; otherwise it never would.
+  // It moves before the year's savings, which go to the new employer's plan.
+  if (
+    jobChangeClosesOldPlan(profile) &&
+    profile.jobChange !== undefined &&
+    age ===
+      (profile.jobChange.age === profile.currentAge
+        ? profile.currentAge + 1
+        : profile.jobChange.age)
+  ) {
+    balances.ira += balances.employerPlan
+    balances.employerPlan = 0
+    // The old plan's 457(b) part left with it; the new plan starts untagged.
+    state.employerPlan457 = 0
+  }
   if (age < profile.targetRetirementAge && !ownerDead) {
     // Savings join the 457(b) part in proportion to its share of the plan.
     // REQ-MCP-52: none during an income gap, then the new job's savings.
@@ -1022,13 +1109,10 @@ function stepYear(
     balances.taxable += payout
     state.taxableBasis += payout
   }
-  // REQ-MCP-83: an old plan moved to an IRA, or left behind before 55,
-  // loses the Rule of 55; it is then open only from 59 1/2, like an IRA.
-  if (jobChangeClosesOldPlan(profile) && age === profile.jobChange?.age) {
-    balances.ira += balances.employerPlan
-    balances.employerPlan = 0
-  }
-  if (profile.incomeGap !== undefined && age === profile.incomeGap.startAge) {
+  if (
+    profile.incomeGap !== undefined &&
+    age === gapStartYear(profile, profile.incomeGap.startAge)
+  ) {
     // After-tax severance is basis in the taxable account.
     const severance = Math.max(0, profile.incomeGap.severance ?? 0) * inflation
     balances.taxable += severance
@@ -1058,17 +1142,22 @@ function stepYear(
       state.hecmLoan = (state.hecmLoan ?? 0) * (1 + hecm.growthRate)
     }
   }
-  if (profile.homeSale !== undefined && age === profile.homeSale.age) {
+  if (profile.homeSale !== undefined && age === homeSaleYear(profile)) {
     // Proceeds are basis: the gain on a main home is assumed within the
     // $250,000/$500,000 exclusion, so they add no income (or MAGI).
     // REQ-MCP-86: a reverse mortgage is repaid first, never more than the
     // proceeds (non-recourse), and the line closes.
+    // The line paid the mortgage off when it opened, and that payoff is in
+    // the loan owed, so the sale does not pay the mortgage a second time.
     const owed = state.hecmLoan ?? 0
+    const sale = homeSaleAt(profile, ctx.asOfDate)
+    const mortgageAlreadyPaid =
+      state.hecmLoan !== undefined ? (sale?.mortgageBalancePaid ?? 0) : 0
     state.hecmLine = undefined
     state.hecmLoan = undefined
     const proceeds = Math.max(
       0,
-      (homeSaleAt(profile, ctx.asOfDate)?.netProceeds ?? 0) - owed
+      (sale?.netProceeds ?? 0) + mortgageAlreadyPaid - owed
     )
     balances.taxable += proceeds
     state.taxableBasis += proceeds
@@ -1096,8 +1185,10 @@ function stepYear(
   // REQ-MCP-76: a held-to-maturity ladder pays its rung for this age.
   const ladder = safeLadderIncomeAt(profile, age, inflation)
   // REQ-MCP-80: an income annuity is bought in its year and pays from then.
+  // The projection's first year is currentAge + 1, so one set to be bought
+  // at the current age is bought in that first year; otherwise it never is.
   const annuity = profile.incomeAnnuity
-  if (annuity !== undefined && age === Math.floor(annuity.purchaseAge)) {
+  if (annuity !== undefined && age === annuityPurchaseYear(profile, annuity)) {
     const bucket = bucketOf(annuity.accountType)
     const paid = Math.min(
       Math.max(0, annuity.premium) * inflation,
@@ -1315,21 +1406,33 @@ function hecmCovered(state: PathState, shortfall: number): number {
 }
 
 /**
+ * REQ-MCP-52: the projected whole age an income gap starts, as lump sums
+ * count theirs. The first projected year is currentAge + 1, so a gap
+ * starting at the current age starts then; otherwise its months and
+ * severance would never be counted.
+ */
+function gapStartYear(profile: UserProfile, startAge: number): number {
+  const age = Math.floor(startAge)
+  return age === profile.currentAge ? age + 1 : age
+}
+
+/** REQ-MCP-52: an income gap counts when its first year is before retirement. */
+function gapCounts(profile: UserProfile, startAge: number): boolean {
+  return gapStartYear(profile, startAge) < profile.targetRetirementAge
+}
+
+/**
  * REQ-MCP-52: the share of the year at `age` without pay in an income gap
  * (0 outside it, and from retirement on).
  */
 function gapShareAt(profile: UserProfile, age: number): number {
   const gap = profile.incomeGap
-  if (
-    gap === undefined ||
-    age < gap.startAge ||
-    age >= profile.targetRetirementAge
-  ) {
-    return 0
-  }
+  if (gap === undefined) return 0
+  const start = gapStartYear(profile, gap.startAge)
+  if (age < start || age >= profile.targetRetirementAge) return 0
   const monthsThisYear = Math.min(
     12,
-    Math.max(0, gap.months - 12 * (age - gap.startAge))
+    Math.max(0, gap.months - 12 * (age - start))
   )
   return monthsThisYear / 12
 }
@@ -1338,7 +1441,8 @@ function gapShareAt(profile: UserProfile, age: number): number {
 function contributionsAt(profile: UserProfile, age: number): number {
   const gap = profile.incomeGap
   const base = profile.annualContributions ?? 0
-  if (gap === undefined || age < gap.startAge) return base
+  if (gap === undefined || age < gapStartYear(profile, gap.startAge))
+    return base
   return gap.newAnnualContributions ?? base
 }
 
@@ -1386,12 +1490,17 @@ function contextFor(
   options: ProjectionOptions = {}
 ): Context {
   // REQ-MCP-52: leaving the job at the gap start is the separation that
-  // counts for the Rule of 55 on the old employer's plan.
+  // counts for the Rule of 55 on the old employer's plan, at the whole age
+  // of leaving; an NQDC payout tied to it starts in the gap's first year.
+  const gap = profile.incomeGap
+  const gapCounted = gap !== undefined && gapCounts(profile, gap.startAge)
   const separationAge =
-    profile.incomeGap !== undefined &&
-    profile.incomeGap.startAge < profile.targetRetirementAge
-      ? profile.incomeGap.startAge
+    gap !== undefined && Math.floor(gap.startAge) < profile.targetRetirementAge
+      ? Math.floor(gap.startAge)
       : (profile.separationAge ?? profile.targetRetirementAge)
+  const nqdcSeparation = gapCounted
+    ? gapStartYear(profile, gap.startAge)
+    : separationAge
   return {
     profile,
     asOfDate: portfolio.asOfDate,
@@ -1408,11 +1517,11 @@ function contextFor(
         ? Math.min(
             profile.jobChange.age,
             profile.nqdcPayout.onSeparation === true
-              ? separationAge
+              ? nqdcSeparation
               : (profile.nqdcPayout.startAge ?? profile.targetRetirementAge)
           )
         : profile.nqdcPayout?.onSeparation === true
-          ? separationAge
+          ? nqdcSeparation
           : (profile.nqdcPayout?.startAge ?? profile.targetRetirementAge),
     nqdcYears: Math.max(1, profile.nqdcPayout?.years ?? 1),
     separationAge,
@@ -1983,9 +2092,15 @@ export function projectionWarnings(
   }
   if (profile.incomeAnnuity !== undefined) {
     const a = profile.incomeAnnuity
-    warnings.push(
-      `income annuity: $${Math.round(a.premium).toLocaleString('en-US')} (today's dollars) from the ${a.accountType} accounts at ${a.purchaseAge} buys ${(a.payoutRate * 100).toFixed(1)}% a year for life${a.joint === false ? ' (owner only)' : ' (joint)'}, fixed in dollars, taxed like a withdrawal from that account; the payout rate is the quote saved, not a guarantee of the rate available then`
-    )
+    const bought = annuityPurchaseYear(profile, a)
+    if (bought <= profile.currentAge || bought > planningAgeOf(profile))
+      warnings.push(
+        `income annuity is ignored: purchase age ${a.purchaseAge} is outside the projection (${profile.currentAge + 1} to ${planningAgeOf(profile)}); set a purchaseAge in that range, or count an annuity already bought as income`
+      )
+    else
+      warnings.push(
+        `income annuity: $${Math.round(a.premium).toLocaleString('en-US')} (today's dollars) from the ${a.accountType} accounts at ${bought}${bought === a.purchaseAge ? '' : ` (purchase age ${a.purchaseAge}, counted as ${bought})`} buys ${(a.payoutRate * 100).toFixed(1)}% a year for life${a.joint === false ? ' (owner only)' : ' (joint)'}, fixed in dollars, taxed like a withdrawal from that account; the payout rate is the quote saved, not a guarantee of the rate available then`
+      )
   }
   for (const lump of profile.lumpSums ?? []) {
     // Same rule as stepYear: the sum lands in the year whose age is its whole age.
@@ -2020,7 +2135,7 @@ export function projectionWarnings(
   }
   if (profile.nqdcPayout?.onSeparation === true) {
     warnings.push(
-      `the NQDC payout starts when you leave the job (age ${profile.incomeGap !== undefined && profile.incomeGap.startAge < profile.targetRetirementAge ? profile.incomeGap.startAge : (profile.separationAge ?? profile.targetRetirementAge)}), paid over ${Math.max(1, profile.nqdcPayout.years)} years`
+      `the NQDC payout starts when you leave the job (age ${profile.incomeGap !== undefined && gapCounts(profile, profile.incomeGap.startAge) ? gapStartYear(profile, profile.incomeGap.startAge) : (profile.separationAge ?? profile.targetRetirementAge)}), paid over ${Math.max(1, profile.nqdcPayout.years)} years`
     )
   }
   const hecm = reverseMortgagePlan(profile, portfolio.asOfDate)
@@ -2041,6 +2156,10 @@ export function projectionWarnings(
   if (change !== undefined) {
     if (change.age >= profile.targetRetirementAge) {
       warnings.push('jobChange is ignored: it is at or after retirement')
+    } else if (change.age < profile.currentAge) {
+      warnings.push(
+        `job change at ${change.age} is before the current age ${profile.currentAge}: the old 401(k) is not moved; list it in the account where it is now`
+      )
     } else {
       const where =
         change.oldPlan === 'rollIn'
@@ -2057,15 +2176,15 @@ export function projectionWarnings(
   }
   const gap = profile.incomeGap
   if (gap !== undefined) {
-    if (gap.startAge >= profile.targetRetirementAge) {
+    if (!gapCounts(profile, gap.startAge)) {
       warnings.push('incomeGap is ignored: it starts at or after retirement')
     } else {
       const ruleOf55 =
-        gap.startAge >= 55
+        Math.floor(gap.startAge) >= 55
           ? 'leaving at 55 or older opens the old 401(k) under the Rule of 55'
           : 'leaving before 55 means 401(k) withdrawals before 59½ pay the 10% penalty'
       warnings.push(
-        `income gap: the job ends at ${gap.startAge} with ${gap.months} months without pay; household spending and health insurance come from savings with no contributions, then savings of $${Math.round(gap.newAnnualContributions ?? profile.annualContributions ?? 0).toLocaleString('en-US')}/yr resume until ${profile.targetRetirementAge}. Salary in the gap years is not taxed in the model; ${ruleOf55}. Check whether leaving starts your NQDC payout`
+        `income gap: the job ends at ${gap.startAge}${gapStartYear(profile, gap.startAge) === gap.startAge ? '' : ` (counted from ${gapStartYear(profile, gap.startAge)})`} with ${gap.months} months without pay; household spending and health insurance come from savings with no contributions, then savings of $${Math.round(gap.newAnnualContributions ?? profile.annualContributions ?? 0).toLocaleString('en-US')}/yr resume until ${profile.targetRetirementAge}. Salary in the gap years is not taxed in the model; ${ruleOf55}. Check whether leaving starts your NQDC payout`
       )
     }
   }

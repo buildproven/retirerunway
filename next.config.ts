@@ -20,6 +20,10 @@ const ContentSecurityPolicy = `
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  // The MCP route serves the plugin's SKILL.md at runtime (Skills extension).
+  outputFileTracingIncludes: {
+    '/api/mcp': ['./skills/retire-runway/SKILL.md'],
+  },
   images: {
     formats: ['image/avif', 'image/webp'],
   },

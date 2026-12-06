@@ -425,9 +425,18 @@ export function compareMarket(
   }
 }
 
+/** Scores a stock share of what is left after one ladder's cost. */
+type LadderRestScorer = (share: number) => {
+  readonly share: number
+  readonly successRate: number
+  readonly forecastSuccessRate: number
+  readonly worse: number
+}
+
 interface LadderTestResult {
   readonly rows: SafeLadderTestRow[]
   readonly ladders: SafeLadder[]
+  readonly scorers: LadderRestScorer[]
   readonly basis: string
   readonly notes: string[]
 }
@@ -452,6 +461,7 @@ function testSafeLadders(args: {
   const none = (basis: string): LadderTestResult => ({
     rows: [],
     ladders: [],
+    scorers: [],
     basis,
     notes: [],
   })
@@ -493,6 +503,7 @@ function testSafeLadders(args: {
   })
   const rows: SafeLadderTestRow[] = []
   const ladders: SafeLadder[] = []
+  const scorers: LadderRestScorer[] = []
   const notes: string[] = []
   for (const cover of covers) {
     const ages = Array.from({ length: cover }, (_, i) => firstAge + i)
@@ -545,7 +556,7 @@ function testSafeLadders(args: {
     }
     // The projection takes the cost out again: hand it back as cash in
     // front, so the rebalanced rest keeps the tested share.
-    const scored = candidates.map(share => {
+    const scoreShare = (share: number) => {
       const rebalanced = withEquityShare(rest, share)
       const test: Portfolio = {
         ...rebalanced,
@@ -575,7 +586,8 @@ function testSafeLadders(args: {
         forecastSuccessRate,
         worse: Math.min(successRate, forecastSuccessRate),
       }
-    })
+    }
+    const scored = candidates.map(scoreShare)
     const top = Math.max(...scored.map(r => r.worse))
     const pick = scored.find(
       r => r.worse >= top - POLICY_DEFAULTS.tieTolerance
@@ -594,10 +606,12 @@ function testSafeLadders(args: {
       worse: pick.worse,
     })
     ladders.push(ladder)
+    scorers.push(scoreShare)
   }
   return {
     rows,
     ladders,
+    scorers,
     basis:
       rows.length === 0
         ? 'no ladder could be tested'
@@ -717,6 +731,24 @@ export function proposePlanPolicy(
     const row = rows.find(
       r => r.equityShare === Math.round(current.targetEquityShare * 100) / 100
     )
+    // With a ladder proposed, score the owner's share with the same ladder
+    // (the same overall share, held in what is left), not with no ladder.
+    const scorer =
+      ladderWins && bestLadderRow !== undefined
+        ? ladderTest.scorers[bestLadderIndex]
+        : undefined
+    const restValue =
+      bestLadderRow === undefined ? 0 : total - bestLadderRow.cost
+    const currentRestShare =
+      restValue > 0
+        ? Math.min(1, round2((current.targetEquityShare * total) / restValue))
+        : 0
+    const currentScore =
+      scorer === undefined
+        ? row === undefined
+          ? 'n/a'
+          : pct(row.worse)
+        : `${pct(scorer(currentRestShare).worse)} with the same ladder (${pct(currentRestShare)} stocks in the rest)`
     const gap = Math.abs(current.targetEquityShare - proposedShare)
     findings.push({
       rule: 'targetEquityShare',
@@ -728,7 +760,7 @@ export function proposePlanPolicy(
           : current.targetEquityShare,
       reason:
         gap >= POLICY_DEFAULTS.changeThreshold
-          ? `${basis}; your ${pct(current.targetEquityShare)} scores ${row === undefined ? 'n/a' : pct(row.worse)}`
+          ? `${basis}; your ${pct(current.targetEquityShare)} scores ${currentScore}`
           : `your ${pct(current.targetEquityShare)} is within ${POLICY_DEFAULTS.changeThreshold * 100} points of the tested ${pct(proposedShare)}`,
     })
   }

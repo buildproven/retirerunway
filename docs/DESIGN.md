@@ -372,6 +372,21 @@ withdrawal and tax loop, and a home sale repays it first.
 rungs to calendar years. `proposePlanPolicy` appends gap tasks to the
 proposed rules once (same id, kept); `checkPlan` relabels gap-year rungs.
 
+### 2.ai Cross-check (REQ-MCP-88)
+
+`src/mcp/cross-check.ts` runs the search and second models in parallel,
+then the reviewer on the answers that came back, through `generateText`
+with gateway model strings. The call is injected (`Generate`) so tests run
+without a network. Results carry `rule`: leads, not data.
+
+### 2.aj Moving (REQ-MCP-89)
+
+`taxFor` uses the relocation's rate, exemption, household standard
+deduction and per-person retirement exclusions (the highest each living
+person's age has reached, capped at the year's pre-tax and pension income)
+from the move age. `moveScenario` builds the homeSale and relocation a move
+applies; `compare_locations` runs them through `compareScenarios`.
+
 ## 3. The planner pipeline (FR-01..FR-12)
 
 1. **Intake** (`intake.ts`) validates form values and builds an immutable

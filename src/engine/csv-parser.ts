@@ -1,3 +1,10 @@
+import { holdingsMarkdownToCsv, isHoldingsMarkdown } from './holdings-paste'
+import {
+  LIFEPATH_INDEX_SOURCE,
+  isLifePathIndex,
+  lifePathIndexStockShare,
+  targetYearOf,
+} from './target-date'
 import type {
   Account,
   Holding,
@@ -191,6 +198,7 @@ const US_EQUITY_NAMES = [
   'large-cap',
   'large cap',
   'dividend',
+  'equity index',
   'nasdaq',
   'russell',
   'dow jones',
@@ -225,6 +233,10 @@ const US_EQUITY_SYMBOLS = [
  * no rule matches (the caller decides the default). Saved snapshots are
  * re-classified with these rules when read (src/mcp/user-store.ts).
  */
+/** Target-date funds: BlackRock LifePath, Fidelity Freedom, Vanguard Target Retirement. */
+const TARGET_DATE =
+  /\blpath\b|\blifepath\b|\bfreedom\b.*\b20\d\d\b|target (date|retirement)|\btarget\b.*\b20\d\d\b/
+
 export function matchAssetClass(
   symbol: string,
   name: string
@@ -239,6 +251,9 @@ export function matchAssetClass(
   if (['SPAXX', 'FDRXX', 'VMFXX', 'SWVXX'].includes(symUpper))
     return 'money_market'
   if (symUpper === 'CASH' || nameLower.includes('cash')) return 'cash'
+
+  // A stable value fund ("INVESCO STBL VAL A1") holds its $1 price like cash.
+  if (/\bst(a)?bl(e)?\s+val(ue)?\b/.test(nameLower)) return 'money_market'
 
   // A brokered CD: "… CD 4.80000% 11/29/2027 …" or "… 12/02/2030 CD".
   if (/\bcd\b/.test(nameLower) || nameLower.includes('certificate')) return 'cd'
@@ -482,8 +497,22 @@ function findHeader(
   return undefined
 }
 
-export function parsePortfolioCSV(csvText: string): ImportResult {
+export interface ParseOptions {
+  /** The positions' as-of date: target-date funds are split by it (FR-13). */
+  asOfDate?: string
+}
+
+export function parsePortfolioCSV(
+  csvText: string,
+  options: ParseOptions = {}
+): ImportResult {
   try {
+    const pasteWarnings: string[] = []
+    if (csvText && isHoldingsMarkdown(csvText)) {
+      const converted = holdingsMarkdownToCsv(csvText)
+      csvText = converted.csv
+      pasteWarnings.push(...converted.warnings)
+    }
     // Validate input
     if (!csvText || csvText.trim().length === 0) {
       return {
@@ -509,7 +538,7 @@ export function parsePortfolioCSV(csvText: string): ImportResult {
     const headers = Object.keys(rows[0])
     const format = detectFormat(headers)
     const fields = getFieldMapping(format, headers)
-    const warnings: string[] = []
+    const warnings: string[] = [...pasteWarnings]
     let rowsSkipped = 0
 
     const hasBrokerageLinkAccount = rows.some(
@@ -600,7 +629,50 @@ export function parsePortfolioCSV(csvText: string): ImportResult {
       }
 
       const matched = matchAssetClass(symbol, name)
-      if (matched === undefined) {
+      const targetYear = targetYearOf(name)
+      if (
+        matched === undefined &&
+        options.asOfDate !== undefined &&
+        targetYear !== undefined &&
+        isLifePathIndex(name)
+      ) {
+        const stockShare = lifePathIndexStockShare(targetYear, options.asOfDate)
+        const pct = Math.round(stockShare * 100)
+        warnings.push(
+          `Split ${[symbol, name].filter(Boolean).join(' ')} in ${accountName} into ${pct}% stock and ${100 - pct}% bonds (${LIFEPATH_INDEX_SOURCE})`
+        )
+        const id = 'h-' + stableId(`${accountKey}|${symbol}|${name}|${shares}`)
+        const price0 = price || (shares > 0 ? currentValue / shares : 0)
+        const cost0 = costBasis || currentValue
+        const parts: Holding[] = [
+          [stockShare, 'us_equity', 'stock part', '-stock'] as const,
+          [1 - stockShare, 'us_bond', 'bond part', '-bond'] as const,
+        ].map(([share, assetClass, label, suffix]) => ({
+          id: id + suffix,
+          symbol: symbol || 'UNKNOWN',
+          name: `${name || symbol} (${label}, ${Math.round(share * 100)}%)`,
+          assetClass,
+          shares: shares * share,
+          costBasis: cost0 * share,
+          currentPrice: price0,
+          currentValue: currentValue * share,
+        }))
+        if (!accountMap.has(accountKey)) {
+          accountMap.set(accountKey, {
+            name: accountName,
+            holdings: [],
+            cashBalance: 0,
+            accountType: accountTypeFor(accountName),
+          })
+        }
+        accountMap.get(accountKey)!.holdings.push(...parts)
+        continue
+      }
+      if (matched === undefined && TARGET_DATE.test(name.toLowerCase())) {
+        warnings.push(
+          `Counted ${[symbol, name].filter(Boolean).join(' ')} in ${accountName} as stock: it is a target-date fund that also holds bonds, so the stock share reads high`
+        )
+      } else if (matched === undefined) {
         warnings.push(
           `Classified ${[symbol, name].filter(Boolean).join(' ')} in ${accountName} as us_equity: no asset-class rule matches it`
         )

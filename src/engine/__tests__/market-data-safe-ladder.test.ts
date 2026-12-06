@@ -9,6 +9,8 @@ import {
   marketDataAgeDays,
   marketDataMeans,
   resolveMarketAssumptions,
+  staleForecasts,
+  staleForecastsMessage,
 } from '../market-assumptions'
 import { checkPlan } from '../plan-check'
 import { compareMarket, proposePlanPolicy } from '../plan-policy'
@@ -146,6 +148,27 @@ describe('REQ-MCP-75: market data drives the forecast returns', () => {
     })
     expect(partial.equity).toBe(MARKET_FORECAST.equityMean)
     expect(partial.inflation).toBe(MARKET_FORECAST.inflationMean)
+  })
+
+  it('REQ-MCP-75 names forecasts older than 180 days even when the yields are fresh', () => {
+    const data = {
+      ...marketData,
+      asOfDate: '2026-11-28',
+      stockForecasts: [
+        { source: 'Old model', asOf: '2025-12-31', mean: 0.045 },
+        { source: 'New model', asOf: '2026-09-30', mean: 0.075 },
+      ],
+      assetForecasts: [],
+    }
+    const stale = staleForecasts(data, '2026-11-28')
+    expect(stale).toEqual([
+      { source: 'Old model', asOf: '2025-12-31', ageDays: 332 },
+    ])
+    expect(staleForecastsMessage(data, '2026-11-28')).toMatch(
+      /^forecasts older than 180 days drive the forecast returns: Old model from 2025-12-31 \(332 days\)/
+    )
+    const fresh = { ...data, stockForecasts: [data.stockForecasts[1]] }
+    expect(staleForecastsMessage(fresh, '2026-11-28')).toBeUndefined()
   })
 
   it('REQ-MCP-75 counts the data age in whole days', () => {
@@ -358,6 +381,30 @@ describe('REQ-MCP-76: a held-to-maturity safe ladder', () => {
     )
   })
 
+  it("REQ-MCP-76 scores the owner's stock share with the same ladder, not with none", () => {
+    const owner = {
+      ...profile,
+      planRules: { targetEquityShare: 0.6 },
+    }
+    const proposal = proposePlanPolicy(portfolio, owner, '2026-11-24', run)
+    const share = proposal.findings.find(f => f.rule === 'targetEquityShare')
+    expect(proposal.safeLadderTest.proposed).not.toBeNull()
+    expect(share?.status).toBe('change')
+    expect(share?.reason).toMatch(
+      /your 60\.0% scores \d+\.\d% with the same ladder \(\d+\.\d% stocks in the rest\)/
+    )
+    // The comparison is like for like: the owner's 60% with the ladder
+    // never beats the proposed share with the ladder.
+    const best = proposal.safeLadderTest.rows.find(
+      r => r.equityShareOverall === share?.proposed
+    )
+    const scored = Number(
+      /your 60\.0% scores (\d+\.\d)%/.exec(share?.reason ?? '')?.[1]
+    )
+    expect(best).toBeDefined()
+    expect(scored / 100).toBeLessThanOrEqual((best?.worse ?? 0) + 1e-9)
+  })
+
   it('REQ-MCP-76 keeps a saved ladder that matches the proposal', () => {
     const first = proposePlanPolicy(portfolio, profile, '2026-11-24', run)
     const saved = first.safeLadderTest.proposed as SafeLadder
@@ -403,7 +450,8 @@ describe('REQ-MCP-77: the review stands on the proposed rules when they are work
       expect(
         approve.ownerDecisions.some(d => d.startsWith('Approve or decline'))
       ).toBe(true)
-  })
+    // Two full plan reviews: 16-17s on a slow runner, over the 15s default.
+  }, 60_000)
 
   it('REQ-MCP-77 flags missing market data in the review', () => {
     const bare = reviewPlan(
@@ -419,7 +467,8 @@ describe('REQ-MCP-77: the review stands on the proposed rules when they are work
     expect(
       stale.dataToRefresh.some(d => /Market data is \d+ days old/.test(d))
     ).toBe(true)
-  })
+    // Full plan reviews: over the 15s default on slow runners.
+  }, 60_000)
 })
 
 describe('REQ-MCP-76: plan_check buys follow the saved safe ladder', () => {

@@ -1,0 +1,1 @@
+{"plan":[{"action":"sell","ticker":"BND","amountUsd":25000,"rationale":"Rebalance toward the 60/40 target"}],"executed":false,"note":"A plan only. RetireRunway places no orders.","provenance":{"tool":"trade_plan"}}

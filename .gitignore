@@ -43,3 +43,6 @@ Thumbs.db
 .vercel
 
 # Claude setup (shared, not a submodule)
+
+# plugin evals output
+evals/results/

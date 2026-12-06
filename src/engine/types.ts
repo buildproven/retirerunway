@@ -409,6 +409,14 @@ export interface UserProfile {
     upfrontCostRate?: number
     growthRate?: number
   }
+  /** REQ-MCP-89: property tax on the current home, today's dollars a year. */
+  propertyTaxAnnual?: number
+  /**
+   * REQ-MCP-89: a move to another state at age. From then the state's own
+   * income tax rules replace stateTaxRate and stateExemptsRetirementIncome.
+   * The house side of the move is a homeSale (compare_locations builds both).
+   */
+  relocation?: Relocation
   /**
    * A cut to Social Security from a calendar year (REQ-MCP-59): every
    * benefit (own, spousal, survivor) is multiplied by 1 - share from
@@ -711,6 +719,25 @@ export interface SpendingPhase {
  * payment stops from that age, and annualHousingCostChange applies from that
  * age.
  */
+/** REQ-MCP-89: the state income tax rules after a move. */
+export interface Relocation {
+  /** Age in the projection year of the move. */
+  age: number
+  /** Where to, for the reader (e.g. "North Carolina"). */
+  place: string
+  /** Flat state income tax rate on taxable income. */
+  stateTaxRate: number
+  /** True when 401(k), IRA and pension income is exempt. */
+  stateExemptsRetirementIncome?: boolean
+  /** State standard deduction for the household, today's dollars. */
+  standardDeduction?: number
+  /**
+   * Retirement income (401(k), IRA, pension) excluded per person from an
+   * age, today's dollars; the highest entry a person has reached applies.
+   */
+  retirementExclusions?: { age: number; perPerson: number }[]
+}
+
 export interface HomeSale {
   /** Age in the projection year of the sale. */
   age: number

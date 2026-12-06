@@ -141,3 +141,45 @@ describe('FR-13 BUI-1939 unclassified holdings are named', () => {
     }
   })
 })
+
+describe('FR-13 stable value and target-date funds from a 401(k) or NQDC plan', () => {
+  const csv = [
+    "Account number,Account name,Symbol,Description,Quantity,Last price,Last price change,Current value,Today's gain/loss dollar,Today's gain/loss percent,Total gain/loss dollar,Total gain/loss percent,Percent of account,Cost basis total,Average cost basis,Type",
+    '74748,NON-QUALIFIED DEFERRED COMPENSATION PLAN,46X190XX8,INVESCO STBL VAL A1,19760.54,$1.00,$0.00,$19760.54,$0.00,0.00%,$0.00,0.00%,17.24%,$19760.54,$1.00,,',
+    '74748,NON-QUALIFIED DEFERRED COMPENSATION PLAN,09259A411,BTC LPATH IDX 2030 N,2514.313,$18.8704,+$0.0254,$47446.10,+$63.86,+0.13%,-$324.95,-0.68%,41.39%,$47771.05,$19.00,,',
+  ].join('\n')
+
+  it('counts a stable value fund as cash-like, not stock', () => {
+    expect(bySymbol(csv, '46X190XX8').assetClass).toBe('money_market')
+  })
+
+  it('names a target-date fund as stock that also holds bonds', () => {
+    const { warnings } = parsePortfolioCSV(csv)
+    expect(
+      warnings.some(
+        w => w.includes('09259A411') && w.includes('target-date fund')
+      )
+    ).toBe(true)
+    expect(warnings.some(w => w.includes('46X190XX8'))).toBe(false)
+  })
+})
+
+describe('FR-13 an equity index fund named only "Equity Index"', () => {
+  const csv = [
+    'Account,Symbol,Name,Shares,Price,Value,CostBasis',
+    'Deferred Compensation Plan,EQIDX,BlackRock Equity Index Fund GG,100,17.8,1780,1500',
+    'Deferred Compensation Plan,INTLX,BlackRock International Equity Index Fund,100,10,1000,900',
+  ].join('\n')
+
+  it('is US stock with no warning, and the international one stays international', () => {
+    const { accounts, warnings } = parsePortfolioCSV(csv)
+    const holdings = accounts[0].holdings
+    expect(holdings.find(h => h.symbol === 'EQIDX')!.assetClass).toBe(
+      'us_equity'
+    )
+    expect(holdings.find(h => h.symbol === 'INTLX')!.assetClass).toBe(
+      'intl_equity'
+    )
+    expect(warnings.some(w => w.includes('EQIDX'))).toBe(false)
+  })
+})
