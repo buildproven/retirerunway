@@ -75,7 +75,7 @@ function validateLicenses(data) {
     Array.isArray(data) ||
     Object.keys(data).length === 0
   ) {
-    throw new Error('license-checker returned no package license metadata')
+    throw new Error('license scan returned no package license metadata')
   }
 
   const violations = Object.entries(data)
@@ -96,9 +96,7 @@ function main() {
   try {
     data = JSON.parse(fs.readFileSync(0, 'utf8'))
   } catch (error) {
-    throw new Error(
-      `license-checker did not return valid JSON: ${error.message}`
-    )
+    throw new Error(`license scan did not return valid JSON: ${error.message}`)
   }
 
   const result = validateLicenses(data)

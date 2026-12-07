@@ -601,6 +601,7 @@
         "scripts/security-audit.sh",
         "scripts/export-public.js",
         "scripts/license-audit.js",
+        "scripts/license-scan.js",
         "scripts/run-semgrep.sh",
         ".github/workflows/quality.yml",
         ".husky/pre-commit"
@@ -609,6 +610,7 @@
         "scripts/__tests__/security-audit.test.ts",
         "scripts/__tests__/export-public.test.ts",
         "scripts/__tests__/license-audit.test.ts",
+        "scripts/__tests__/license-scan.test.ts",
         "scripts/__tests__/run-semgrep.test.js",
         "scripts/__tests__/repo-gates.test.ts",
         "tests/unit/ci/summary-gate.test.ts",
