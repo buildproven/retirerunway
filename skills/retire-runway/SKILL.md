@@ -155,11 +155,13 @@ result; say which one failed.
 Recommendations must follow today's markets, not the figures the app shipped
 with. Before any review, rule proposal or allocation advice, and in every
 scheduled run, check `marketData` on the profile (get_briefing warns when it is
-missing or over 35 days old). To refresh it, search for and read, each from a
-page that shows its own date:
+missing or over 35 days old). Every figure comes from its primary source,
+never from an AI model's answer. First call `refresh_treasury_yields`: it
+reads Treasury's own daily yield curves and saves the 10-year Treasury yield
+and the TIPS real yield for each maturity, so every ladder rung is priced at
+its own term. Then search for and read, each from the publisher's own page
+that shows its date:
 
-- the 10-year Treasury yield and the 10-year TIPS real yield (US Treasury,
-  FRED, or a recent auction result);
 - the best call-protected new-issue CD yields by term (the broker's CD page);
 - the firms' latest 10-year US stock return forecasts (for example Vanguard,
   J.P. Morgan, BlackRock), each with its date;
@@ -572,10 +574,6 @@ Portfolio tools (holdings and tax strategy):
   age (a home sale at the new price, the property tax change and the new
   state's income tax on retirement income), with each state's sources and
   dates. State averages only; insurance and other living costs not included.
-- `cross_check`: a second opinion on a research question from Perplexity (with
-  sources), Google Gemini and a GPT reviewer; leads to confirm on dated
-  sources before quoting or saving any figure. Use it before recommending a
-  strategy and when refreshing market data.
 - `spending_guardrails`: a monthly can-spend figure with the portfolio values
   that trigger a cut or a raise.
 - `explore_roth_conversions`: conversion strategies side by side, with IRMAA
@@ -592,6 +590,11 @@ server):
 
 - `get_briefing`: checks, profile, newest snapshots, plan notes by section,
   next actions and the server version in one call.
+- `life_insurance_need`: the smallest life insurance payout that keeps the
+  plan at the goal if one spouse dies, for each death age; a need that falls
+  to 0 by a later age says how long a term policy has to run.
+- `refresh_treasury_yields`: Treasury and TIPS yields (by maturity) from
+  Treasury's own daily feeds, saved on the market data.
 - `save_market_data`: today's Treasury, TIPS and CD yields and the firms'
   stock forecasts, with sources; every forecast run and the safe-ladder test
   use them.

@@ -9,6 +9,7 @@ import {
   projectRetirement,
 } from '../retirement-projection'
 import {
+  rankConversionStrategies,
   DEFAULT_CONVERSION_STRATEGIES,
   exploreRothConversions,
 } from '../roth-conversion-explorer'
@@ -193,5 +194,82 @@ describe('exploreRothConversions', () => {
     expect(
       exploreRothConversions(book, plan, undefined, { paths: PATHS })
     ).toEqual(result)
+  })
+})
+
+describe('REQ-MCP-46 ranking counts pre-tax money after tax', () => {
+  const row = (
+    name: string,
+    successRate: number,
+    preTax: number,
+    roth: number,
+    taxable: number,
+    tax = 100000
+  ) => ({
+    name,
+    successRate,
+    endBalances: { preTax, roth, taxable, total: preTax + roth + taxable },
+    lifetimeTax: tax,
+    lifetimeIrmaa: 0,
+  })
+
+  it('REQ-MCP-46 a pre-tax dollar counts as a dollar less tax, so a larger Roth balance can win', () => {
+    // No conversion: $1.0M pre-tax + $0.2M taxable = $0.98M after 22% tax.
+    // Converted: $1.0M Roth + $0.05M taxable = $1.05M, all after tax.
+    const ranked = rankConversionStrategies(
+      [
+        row('none', 1, 1_000_000, 0, 200_000),
+        row('fill', 1, 0, 1_000_000, 50_000),
+      ],
+      0.22
+    )
+    expect(ranked.map(r => r.name)).toEqual(['fill', 'none'])
+    expect(ranked[0].afterTaxEndBalance).toBe(1_050_000)
+    expect(ranked[1].afterTaxEndBalance).toBe(980_000)
+  })
+
+  it('REQ-MCP-46 success rates within one point are a tie, so simulation noise does not pick the winner', () => {
+    const ranked = rankConversionStrategies(
+      [
+        row('none', 1, 500_000, 0, 1_000_000),
+        row('fill', 0.995, 0, 1_600_000, 0),
+      ],
+      0.22
+    )
+    expect(ranked[0].name).toBe('fill')
+  })
+
+  it('REQ-MCP-46 a real gap in success still decides first', () => {
+    const ranked = rankConversionStrategies(
+      [
+        row('none', 0.9, 500_000, 0, 1_000_000),
+        row('fill', 0.97, 0, 100_000, 0),
+      ],
+      0.22
+    )
+    expect(ranked[0].name).toBe('fill')
+  })
+
+  it('REQ-MCP-46 equal after-tax balances go to the lower lifetime tax plus IRMAA', () => {
+    const ranked = rankConversionStrategies(
+      [row('a', 1, 0, 100, 0, 9), row('b', 1, 0, 100, 0, 5)],
+      0.22
+    )
+    expect(ranked[0].name).toBe('b')
+  })
+
+  it('REQ-MCP-46 the explorer reports each strategy after tax and the rate it used', () => {
+    const out = exploreRothConversions(book, plan, undefined, {
+      paths: PATHS,
+    })
+    expect(out.preTaxTaxRate).toBeGreaterThan(0)
+    for (const s of out.strategies) {
+      expect(s.afterTaxEndBalance).toBeCloseTo(
+        s.endBalances.roth +
+          s.endBalances.taxable +
+          s.endBalances.preTax * (1 - out.preTaxTaxRate),
+        0
+      )
+    }
   })
 })

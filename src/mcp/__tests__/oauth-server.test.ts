@@ -1070,6 +1070,17 @@ describe('REQ-MCP-30: only the owner signs in', () => {
     }
   })
 
+  it('REQ-MCP-30: tells the owner to finish the sign-in in the browser that started it', async () => {
+    const clientId = await registerClient([CLAUDE_REDIRECT])
+    const signed = await signIn(OWNER, clientId, pkce().challenge, {
+      cookie: null,
+    })
+    expect(signed.response.status).toBe(400)
+    const page = await signed.response.text()
+    expect(page).toContain('same browser')
+    expect(page).toContain('claude.ai')
+  })
+
   it('sets the nonce cookie HttpOnly, Lax and scoped to the callback', async () => {
     const clientId = await registerClient([CLAUDE_REDIRECT])
     const start = await server.authorize(

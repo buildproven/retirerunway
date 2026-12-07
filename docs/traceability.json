@@ -200,6 +200,7 @@
         "src/engine/__tests__/alerts-determinism.test.ts",
         "src/engine/__tests__/income-gating.test.ts",
         "src/engine/__tests__/cash-flows.test.ts",
+        "src/engine/__tests__/mortgage-payoff-ladder-risk-alerts.test.ts",
         "src/services/__tests__/service-boundaries.test.ts",
         "tests/unit/engine/types.test.ts",
         "src/components/__tests__/profile-step.behavior.test.tsx"
@@ -397,11 +398,13 @@
         "src/engine/withdrawal-order.ts",
         "src/engine/balance-sheet.ts",
         "src/mcp/tool-door.ts",
-        "src/mcp/cross-check.ts",
         "src/engine/locations.ts",
         "src/mcp/profile-patch.ts",
         "src/engine/safe-ladder.ts",
-        "src/engine/asset-classes.ts"
+        "src/engine/asset-classes.ts",
+        "src/mcp/treasury-tool.ts",
+        "src/engine/treasury-yields.ts",
+        "src/engine/life-insurance-need.ts"
       ],
       "tests": [
         "src/mcp/__tests__/server.test.ts",
@@ -459,14 +462,18 @@
         "src/engine/__tests__/stress-tests.test.ts",
         "src/engine/__tests__/relocation.test.ts",
         "src/mcp/__tests__/compare-locations-tool.test.ts",
-        "src/mcp/__tests__/cross-check.test.ts",
         "src/engine/__tests__/tips-gap.test.ts",
         "src/engine/__tests__/asset-location.test.ts",
         "src/engine/__tests__/reverse-mortgage.test.ts",
         "src/engine/__tests__/law-tables.test.ts",
         "src/engine/__tests__/law-tables.test.ts",
         "src/engine/__tests__/job-change.test.ts",
-        "src/mcp/__tests__/skills-extension.test.ts"
+        "src/mcp/__tests__/skills-extension.test.ts",
+        "src/mcp/__tests__/treasury-tool.test.ts",
+        "src/engine/__tests__/treasury-yields.test.ts",
+        "src/engine/__tests__/home-sale-tax.test.ts",
+        "src/engine/__tests__/life-insurance-need.test.ts",
+        "src/mcp/__tests__/life-insurance-tool.test.ts"
       ]
     },
     {

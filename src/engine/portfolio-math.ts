@@ -5,6 +5,7 @@
 // ---------------------------------------------------------------------------
 
 import { reverseMortgagePlan } from './reverse-mortgage'
+import type { FilingStatus } from './tax-brackets'
 import type {
   AccountType,
   Portfolio,
@@ -421,6 +422,48 @@ export function homeSaleAt(
 }
 
 /**
+ * REQ-MCP-92: the gain on a main home excluded from tax (IRC section 121), a
+ * fixed dollar amount the law does not index to inflation.
+ */
+export const HOME_SALE_EXCLUSION: Readonly<Record<FilingStatus, number>> = {
+  single: 250_000,
+  married_filing_jointly: 500_000,
+  head_of_household: 250_000,
+}
+
+/**
+ * REQ-MCP-92: a home sale in the v2 projection, nominal. The sale price,
+ * selling costs and replacement cost are today's dollars, so they grow with
+ * `inflation` (the price level in the sale year, 1 today); the mortgage paid
+ * off is a fixed debt and does not. With `costBasis` (what the home cost plus
+ * improvements, dollars as paid), the gain over the exclusion is taxable;
+ * without it the gain is assumed within the exclusion.
+ */
+export function homeSaleFlow(
+  sale: HomeSaleResult,
+  costBasis: number | undefined,
+  inflation: number,
+  filingStatus: FilingStatus
+): { readonly proceeds: number; readonly taxableGain: number } {
+  const amountRealized = (sale.salePrice - sale.sellingCosts) * inflation
+  const proceeds =
+    amountRealized -
+    sale.replacementHomeCost * inflation -
+    sale.mortgageBalancePaid
+  const taxableGain =
+    costBasis === undefined
+      ? 0
+      : Math.max(
+          0,
+          amountRealized - costBasis - HOME_SALE_EXCLUSION[filingStatus]
+        )
+  return {
+    proceeds: Math.round(proceeds * 100) / 100,
+    taxableGain: Math.round(taxableGain * 100) / 100,
+  }
+}
+
+/**
  * The amount added to the portfolio in the projection year at `age` before
  * withdrawals: annualContributions before targetRetirementAge, plus the
  * homeSale net proceeds in the sale year. 0 when the profile has neither.
@@ -483,4 +526,21 @@ export function annualExpensesAt(
     0,
     other * inflationMultiplier + (age < endAge ? payment : 0) + housingChange
   )
+}
+
+/**
+ * The yearly spending in today's dollars at the start of retirement: the
+ * spending for the target retirement age, or for the first projected year
+ * (currentAge + 1) when that is already past, with the mortgage payment
+ * dropped once it has ended by then (REQ-CF-6). The cash ladder, the risk
+ * score and the alerts measure the withdrawal rate and the cash buffer on it.
+ * Equals annualExpenses when the profile has no spending phase, mortgage end
+ * or home sale.
+ */
+export function retirementExpenses(
+  profile: UserProfile,
+  asOfDate: string
+): number {
+  const age = Math.max(profile.targetRetirementAge, profile.currentAge + 1)
+  return annualExpensesAt(profile, age, 1, asOfDate)
 }

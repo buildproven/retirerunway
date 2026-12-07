@@ -105,6 +105,7 @@ const UserProfileFieldsSchema = z.object({
       salePrice: z.number().nonnegative().optional(),
       sellingCostRate: z.number().min(0).max(0.5).optional(),
       replacementHomeCost: z.number().nonnegative().optional(),
+      costBasis: z.number().nonnegative().optional(),
       annualHousingCostChange: z.number().optional(),
     })
     .optional(),

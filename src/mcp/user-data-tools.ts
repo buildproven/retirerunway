@@ -126,7 +126,7 @@ export function missingInputs(
   if (profile.marketData === undefined) {
     missing.push({
       field: 'marketData',
-      why: "no market data: the forecast returns use figures committed with the app and no TIPS or CD ladder is tested; search today's 10-year Treasury and TIPS yields, the best call-protected CD yields by term and the firms' 10-year stock forecasts, then call save_market_data",
+      why: "no market data: the forecast returns use figures committed with the app and no TIPS or CD ladder is tested; call refresh_treasury_yields for the Treasury and TIPS yields from Treasury's own feed, then search the best call-protected CD yields by term and the firms' 10-year stock forecasts (each firm's own page) and call save_market_data",
       fixWith: 'save_market_data',
     })
   }
@@ -155,7 +155,7 @@ export function marketDataWarning(
       : { message: stale, fixWith: 'save_market_data' }
   }
   return {
-    message: `market data is from ${data.asOfDate} (${age} days old): search today's Treasury, TIPS and CD yields and the firms' stock forecasts, save them with save_market_data, then run review_plan so the recommendations follow current markets`,
+    message: `market data is from ${data.asOfDate} (${age} days old): call refresh_treasury_yields for the Treasury and TIPS yields (Treasury's own feed), search today's CD yields and the firms' stock forecasts (each firm's own page), save them with save_market_data, then run review_plan so the recommendations follow current markets`,
     fixWith: 'save_market_data',
   }
 }

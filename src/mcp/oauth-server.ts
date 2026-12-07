@@ -1018,7 +1018,7 @@ function buildOAuthServer(
     if (!state || cookie === undefined || cookie !== text(state, 'n')) {
       return refuse(
         400,
-        'The sign-in did not start in this browser. Start again from Claude.'
+        'The sign-in did not start in this browser. Start it again from claude.ai and finish it in the same browser, without switching apps or windows.'
       )
     }
     if (params.has('error') || code === undefined || code === '') {

@@ -4,6 +4,7 @@
 // fixed in dollars. The projection takes the ladder's cost out of the
 // account that holds it and pays each rung as income in its year.
 // Deterministic: inputs only.
+import { tipsRealYieldFor } from './treasury-yields'
 import type {
   AccountType,
   Holding,
@@ -234,7 +235,8 @@ export function chooseInstrument(
   termYears: number,
   slack = 1
 ): InstrumentChoice | undefined {
-  const tips = data.tipsReal10y
+  // REQ-MCP-91: the real yield for this rung's own maturity when the curve is saved.
+  const tips = tipsRealYieldFor(data, termYears)
   const cd = cdYieldFor(data, termYears, slack)
   if (tips === undefined && cd === undefined) return undefined
   if (tips === undefined) {

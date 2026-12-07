@@ -166,8 +166,10 @@ the mortgage payment while it is paid (REQ-CF-2). `homeSale` (`age`, optional
 proceeds to the portfolio in the sale year: the sale price less selling costs,
 less the mortgage balance amortized monthly to 1 January of that year, less the
 replacement home cost. The mortgage payment stops from the sale age and the
-housing cost change (grown with inflation) applies from it (REQ-CF-3). Sale
-amounts are today's dollars and are not grown. `portfolio_analysis` names the
+housing cost change (grown with inflation) applies from it (REQ-CF-3). In the
+deterministic plan engine the sale amounts are today's dollars and are not
+grown; in `project_retirement` they grow with inflation to the sale year
+(REQ-MCP-92). `portfolio_analysis` names the
 computed sale, the contributions and the phases in its stamp assumptions. A
 profile with none of these fields gives the same output as before.
 
@@ -178,6 +180,19 @@ Pension and other income stay fixed in dollars. `withdrawalTaxRate` (0–0.6)
 grosses each withdrawal up to `need / (1 − rate)`, so `annualExpenses` is
 after-tax spending; without it `annualExpenses` is the gross withdrawal
 (REQ-CF-5).
+
+The cash ladder, the risk score and the alerts read the same spending as the
+scenarios, not `annualExpenses` alone (REQ-CF-6). When the profile has a
+mortgage payment that ends (payoff date, home sale or reverse mortgage), a
+spending phase or a home sale, each ladder rung is sized with that year's
+spending in today's dollars (rung year i is age `currentAge + i + 1`), so the
+rungs fall from the year the payment stops; `yearsOfExpensesCovered` adds each
+year's funded share of its own need and `annualExpenseTarget` is the first
+year's need. The risk score's withdrawal rate and cash buffer and the
+`withdrawal-rate` and `cash-buffer` alerts use the spending at the target
+retirement age (or the first projected year when that is past), after the
+payoff drop. A profile with none of these fields gives the same output as
+before.
 
 ### FR-15 AI narration (BYOK)
 
@@ -880,17 +895,6 @@ bracket alternative (extra July 2036 and February 2040 TIPS), and
 `plan_check` labels such a rung "hold it in short Treasuries and buy at the
 January auction" instead of naming a TIPS that does not exist.
 
-**Cross-check with other AI models (REQ-MCP-88).** `cross_check` asks a
-web-searching model (Perplexity Sonar, with sources), a second model family
-(Google Gemini) and a reviewer (OpenAI GPT) the same research question
-through Vercel AI Gateway (OIDC on Vercel, AI_GATEWAY_API_KEY elsewhere;
-models set by CROSS_CHECK_SEARCH_MODEL, CROSS_CHECK_SECOND_MODEL and
-CROSS_CHECK_REVIEWER_MODEL). The reviewer reads both answers with the
-owner's context and lists agreements, disagreements, stale figures and what
-both missed. One model failing does not stop the others. It computes and
-saves nothing: every figure it returns is a lead to confirm on its dated
-source page before it is quoted or saved.
-
 **Skills over MCP (REQ-MCP-90).** Both entries (stdio and the hosted route)
 also serve the plugin's own `skills/retire-runway/SKILL.md` through the MCP
 Skills extension (`io.modelcontextprotocol/skills`, public beta), read from
@@ -898,6 +902,40 @@ that file at start so there is one source of truth. Clients list it as
 `retire-runway:retire-runway` without installing the plugin. Only `SKILL.md`
 is served. If the file cannot be read the tools still serve and the error is
 logged.
+
+**Home sale in today's dollars, with the gain exclusion (REQ-MCP-92).** In
+`project_retirement` the sale price, selling costs and replacement home cost
+are today's dollars and grow with inflation to the sale year, like every other
+today's-dollar input; the mortgage paid off is a fixed debt and does not.
+`homeSale.costBasis` (what the home cost plus improvements, dollars as paid)
+makes the gain over the main-home exclusion ($500,000 married filing jointly,
+$250,000 otherwise, not indexed) a long-term capital gain in the sale year,
+taxed federally and by the state and counted in MAGI (so it can cost the ACA
+credit and, two years on, raise IRMAA). Without `costBasis` the gain is
+assumed within the exclusion, and the warnings name the basis below which
+part of it would be taxable.
+
+**Life insurance need (REQ-MCP-93).** `life_insurance_need` finds, for each
+death case (who dies and the owner's age in that year; default both spouses
+next year, at the retirement age and at 70), the smallest life insurance
+payout in whole steps (default $25,000, up to $2,000,000, today's dollars,
+tax-free the next year) that brings `project_retirement`'s chance of success
+with that survivor scenario to the target (default `goals.successRate`, else
+the GO line), on the same portfolio and seed. It reports the success without
+cover, the cover needed (0 when already at the goal, null when the largest
+cover falls short) and the success with it.
+
+**Yields from the primary source (REQ-MCP-91).** `refresh_treasury_yields`
+reads U.S. Treasury's own daily par yield curve and par real yield curve
+(home.treasury.gov XML feeds), takes each feed's newest record, and saves the
+10-year Treasury yield, the 10-year TIPS real yield and the TIPS real curve
+(5, 7, 10, 20 and 30 years) on the profile's `marketData`, keeping every other
+market figure and replacing the old Treasury or FRED sources line. A TIPS
+ladder rung is priced and compared with CDs at the real yield for its own
+maturity (linear on the curve, the nearest point outside it; the 10-year
+yield when no curve is saved). A feed that cannot be read is a tool error
+and nothing is saved. Figures that no primary feed covers (CD yields, firms'
+forecasts, annuity quotes) are still searched, each from its own dated page.
 
 **Moving as a lever (REQ-MCP-89).** Profile `relocation` {age, place,
 stateTaxRate, stateExemptsRetirementIncome, standardDeduction,
@@ -940,8 +978,12 @@ paid from the portfolio and raises AGI for IRMAA two years later.
 portfolio, profile and seed, and returns each one's success rate, median
 balance at the planning age, end balances by tax treatment, lifetime tax,
 IRMAA, ACA credit and amount converted, each year's conversion and IRMAA
-tier, the best strategy (highest success, then median balance, then lowest
-tax plus IRMAA) and three charts (REQ-MCP-46).
+tier, each strategy's after-tax end balance (pre-tax money left at the
+planning age counted less a 22% federal rate plus the state rate where the
+state taxes retirement income, so a Roth dollar and a pre-tax dollar are not
+counted the same), the best strategy (success rates within one point of the
+highest tie, as simulation noise; then the larger after-tax end balance; then
+the lower tax plus IRMAA) and three charts (REQ-MCP-46).
 
 The repo root is the RetireRunway Claude plugin, which the private
 marketplace `buildproven/claude-plugins` lists by its GitHub source:

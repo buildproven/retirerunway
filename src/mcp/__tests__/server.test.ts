@@ -26,7 +26,6 @@ const TOOL_NAMES = [
   'compare_locations',
   'compare_plans',
   'compare_retirement_scenarios',
-  'cross_check',
   'delete_user_data',
   'earliest_retirement',
   'explain_change',
@@ -38,6 +37,7 @@ const TOOL_NAMES = [
   'historical_backtest',
   'import_balances',
   'import_positions',
+  'life_insurance_need',
   'list_snapshots',
   'plan_check',
   'plan_monte_carlo',
@@ -46,6 +46,7 @@ const TOOL_NAMES = [
   'project_retirement',
   'propose_plan_rules',
   'rank_levers',
+  'refresh_treasury_yields',
   'review_plan',
   'run_tool',
   'save_market_data',
@@ -65,7 +66,6 @@ const REQUIRED_ARGUMENTS: Record<string, string[]> = {
   compare_locations: [],
   compare_plans: ['current', 'previous'],
   compare_retirement_scenarios: ['scenarios'],
-  cross_check: ['question'],
   delete_user_data: ['confirm'],
   explain_change: [],
   explore_claiming_ages: [],
@@ -76,6 +76,7 @@ const REQUIRED_ARGUMENTS: Record<string, string[]> = {
   historical_backtest: [],
   import_balances: ['asOfDate', 'text'],
   import_positions: ['csv'],
+  life_insurance_need: [],
   list_snapshots: [],
   plan_check: [],
   plan_verdict: [],
@@ -85,6 +86,7 @@ const REQUIRED_ARGUMENTS: Record<string, string[]> = {
   spending_guardrails: [],
   project_retirement: [],
   rank_levers: [],
+  refresh_treasury_yields: [],
   run_tool: ['tool'],
   review_plan: [],
   earliest_retirement: [],
@@ -204,7 +206,7 @@ afterAll(async () => {
 })
 
 describe('REQ-MCP-1: plan MCP server tools and strict schemas', () => {
-  it('REQ-MCP-1 lists exactly the thirty-four plan, portfolio and user data tools, each with a strict input schema', async () => {
+  it('REQ-MCP-1 lists exactly the thirty-five plan, portfolio and user data tools, each with a strict input schema', async () => {
     const { tools } = await client.listTools()
     expect(tools.map(tool => tool.name).sort()).toEqual(TOOL_NAMES)
     for (const tool of tools) {

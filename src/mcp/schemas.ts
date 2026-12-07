@@ -435,6 +435,16 @@ export const marketDataSchema = z.strictObject({
   asOfDate: isoDate,
   treasury10y: finite.min(-0.02).max(0.2).optional(),
   tipsReal10y: finite.min(-0.05).max(0.15).optional(),
+  // REQ-MCP-91: Treasury's par real yield curve, by maturity.
+  tipsRealCurve: z
+    .array(
+      z.strictObject({
+        years: finite.min(1).max(30),
+        yield: finite.min(-0.05).max(0.15),
+      })
+    )
+    .max(10)
+    .optional(),
   cdYields: z
     .array(
       z.strictObject({
@@ -533,6 +543,7 @@ export const userProfileSchema = z.strictObject({
       salePrice: finite.optional(),
       sellingCostRate: finite.optional(),
       replacementHomeCost: finite.optional(),
+      costBasis: finite.min(0).optional(),
       annualHousingCostChange: finite.optional(),
     })
     .optional(),
@@ -832,6 +843,26 @@ export const exploreRothConversionsInput = z.strictObject({
 const claimAges = z.array(z.number().int().min(62).max(70)).min(1).max(9)
 
 // REQ-MCP-49: Social Security claiming ages swept for the owner and spouse.
+// REQ-MCP-93: life insurance that keeps the plan at the goal after a death.
+export const lifeInsuranceNeedInput = z.strictObject({
+  portfolio: portfolioSchema.optional(),
+  profile: userProfileSchema.optional(),
+  seed: z.number().int().optional(),
+  cases: z
+    .array(
+      z.strictObject({
+        deceased: z.enum(['self', 'spouse']),
+        deathAge: z.number().int().min(18).max(110),
+      })
+    )
+    .min(1)
+    .max(8)
+    .optional(),
+  target: finite.min(0.5).max(0.99).optional(),
+  step: finite.min(1_000).max(500_000).optional(),
+  max: finite.min(10_000).max(10_000_000).optional(),
+})
+
 export const exploreClaimingAgesInput = z.strictObject({
   portfolio: portfolioSchema.optional(),
   profile: userProfileSchema.optional(),

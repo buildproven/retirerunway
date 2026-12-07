@@ -8,6 +8,7 @@ import type {
   Holding,
 } from './types'
 import { MARKET_RETURNS } from './config'
+import { annualExpensesAt } from './portfolio-math'
 
 export interface LadderConfig {
   yearsOfCoverage: number
@@ -104,10 +105,20 @@ export function generateLadderPlan(
   config?: Partial<LadderConfig>
 ): CashLadder {
   const cfg = { ...DEFAULT_CONFIG, ...config }
-  const annualTarget = profile.annualExpenses
   const startYear = new Date(portfolio.asOfDate).getFullYear()
+  // REQ-CF-6: each rung year is sized with that year's spending in today's
+  // dollars, so the mortgage payoff (and a spending phase or home sale) lowers
+  // the rungs from the year it takes effect. Rung year i is the age
+  // currentAge + i + 1, the same first year the projections use.
+  const yearlyNeed = (i: number): number =>
+    annualExpensesAt(profile, profile.currentAge + i + 1, 1, portfolio.asOfDate)
+  const needs = Array.from(
+    { length: Math.max(0, cfg.yearsOfCoverage) },
+    (_, i) => yearlyNeed(i)
+  )
+  const annualTarget = yearlyNeed(0)
 
-  if (annualTarget <= 0 || cfg.yearsOfCoverage <= 0) {
+  if (cfg.yearsOfCoverage <= 0 || needs.every(need => need <= 0)) {
     return {
       rungs: [],
       totalFunded: 0,
@@ -122,10 +133,12 @@ export function generateLadderPlan(
   const bondSources = collectBondSources(portfolio)
   let remainingEquity = collectEquitySources(portfolio)
   let totalFunded = 0
+  let yearsCovered = 0
 
   for (let i = 0; i < cfg.yearsOfCoverage; i++) {
     const year = startYear + i + 1
-    let yearNeeded = annualTarget
+    const need = needs[i]
+    let yearNeeded = need
     const yearRungs: LadderRung[] = []
 
     // 1. Use cash first (year 1 priority)
@@ -178,14 +191,16 @@ export function generateLadderPlan(
       yearNeeded -= fromEquity
     }
 
+    let yearFunded = 0
     for (const rung of yearRungs) {
       totalFunded += rung.amount
+      yearFunded += rung.amount
       rungs.push(rung)
     }
+    if (need > 0) yearsCovered += yearFunded / need
   }
 
-  const yearsOfExpensesCovered =
-    annualTarget > 0 ? totalFunded / annualTarget : 0
+  const yearsOfExpensesCovered = yearsCovered
 
   return {
     rungs,

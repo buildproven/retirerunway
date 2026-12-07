@@ -497,6 +497,14 @@ export interface AssetForecast {
   asOf: string
 }
 
+/** A point on the TIPS real yield curve (REQ-MCP-91). */
+export interface RealYieldPoint {
+  /** Years to maturity. */
+  years: number
+  /** Real yield, decimal. */
+  yield: number
+}
+
 export interface MarketData {
   /** Date the figures were read, YYYY-MM-DD. */
   asOfDate: string
@@ -504,6 +512,8 @@ export interface MarketData {
   treasury10y?: number
   /** 10-year TIPS real yield. */
   tipsReal10y?: number
+  /** REQ-MCP-91: TIPS real yields by maturity (Treasury's par real yield curve). */
+  tipsRealCurve?: RealYieldPoint[]
   /** Best call-protected new-issue CD yields by term. */
   cdYields?: MarketQuote[]
   /** Firms' 10-year US stock return forecasts. */
@@ -747,6 +757,12 @@ export interface HomeSale {
   sellingCostRate?: number
   /** Cash paid for the next home (0 when renting). Defaults to 0. */
   replacementHomeCost?: number
+  /**
+   * REQ-MCP-92: what the home cost plus improvements, dollars as paid. With
+   * it, the gain over the $250,000/$500,000 exclusion is taxed in the sale
+   * year; without it the gain is assumed within the exclusion.
+   */
+  costBasis?: number
   /**
    * Change to annual spending from the sale age, in today's dollars: negative
    * for lower property tax and insurance, positive for rent. Defaults to 0.

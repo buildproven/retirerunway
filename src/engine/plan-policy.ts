@@ -4,6 +4,7 @@
 // sales the proposed share needs, and checks the owner's current rules
 // against all of it. Pure and deterministic: same inputs and seed, same
 // proposal. Nothing is saved; the owner approves each change.
+import { tipsRealYieldFor } from './treasury-yields'
 import { calculatePortfolioValue } from './portfolio-math'
 import { checkPlan } from './plan-check'
 import {
@@ -528,7 +529,7 @@ function testSafeLadders(args: {
         rungs.push({
           age,
           amount: round2(need),
-          yield: data.tipsReal10y as number,
+          yield: tipsRealYieldFor(data, term) as number,
         })
       } else {
         const rate = choices[i]?.realYield

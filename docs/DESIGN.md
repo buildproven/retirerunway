@@ -372,12 +372,30 @@ withdrawal and tax loop, and a home sale repays it first.
 rungs to calendar years. `proposePlanPolicy` appends gap tasks to the
 proposed rules once (same id, kept); `checkPlan` relabels gap-year rungs.
 
-### 2.ai Cross-check (REQ-MCP-88)
+### 2.al Home sale dollars and gain (REQ-MCP-92)
 
-`src/mcp/cross-check.ts` runs the search and second models in parallel,
-then the reviewer on the answers that came back, through `generateText`
-with gateway model strings. The call is injected (`Generate`) so tests run
-without a network. Results carry `rule`: leads, not data.
+`homeSaleFlow` in `src/engine/portfolio-math.ts` turns the sale into
+nominal cash (sale price, selling costs and replacement cost times the price
+level; the mortgage paid off as it is) and the taxable gain over the
+unindexed section 121 exclusion when `homeSale.costBasis` is set. The
+projection passes that gain into the year's tax and MAGI as a long-term gain.
+
+### 2.am Life insurance need (REQ-MCP-93)
+
+`src/engine/life-insurance-need.ts` runs the survivor projection per case
+and binary-searches whole payout steps (success rises with the payout),
+so a case takes about log2(max/step) + 2 projections.
+
+### 2.ak Treasury yields (REQ-MCP-91)
+
+`src/engine/treasury-yields.ts` parses the two feeds (pure string parsing,
+newest dated `G_NEW_DATE` record, percent to decimal rounded to 7 places)
+and interpolates a maturity on the real curve (`tipsRealYieldFor`), which
+`chooseInstrument` and the ladder proposal use per rung.
+`src/mcp/treasury-tool.ts` fetches both feeds (10-second timeout; the fetch
+is injected so tests run on committed fixtures in
+`skills/retire-runway/fixtures/treasury/`) and merges them into
+`marketData`.
 
 ### 2.aj Moving (REQ-MCP-89)
 

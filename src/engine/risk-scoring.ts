@@ -1,5 +1,5 @@
 import type { Portfolio, UserProfile, RiskLevel } from './types'
-import { calculatePortfolioTotals } from './portfolio-math'
+import { calculatePortfolioTotals, retirementExpenses } from './portfolio-math'
 import {
   EQUITY_ALLOCATION_THRESHOLDS,
   WITHDRAWAL_RATE_THRESHOLDS,
@@ -108,13 +108,13 @@ export function calculateSequenceRisk(
   const totalValue = summary.totalValue
 
   const equityAllocation = totalValue > 0 ? summary.totalEquity / totalValue : 0
-  const withdrawalRate =
-    totalValue > 0 ? userProfile.annualExpenses / totalValue : 0
+  // REQ-CF-6: the spending at retirement, after the mortgage payoff drop.
+  const expenses = retirementExpenses(userProfile, portfolio.asOfDate)
+  const withdrawalRate = totalValue > 0 ? expenses / totalValue : 0
   const yearsToRetirement =
     userProfile.targetRetirementAge - userProfile.currentAge
   const cashAndCDs = summary.totalCash + summary.totalCDs
-  const cashBufferYears =
-    userProfile.annualExpenses > 0 ? cashAndCDs / userProfile.annualExpenses : 0
+  const cashBufferYears = expenses > 0 ? cashAndCDs / expenses : 0
 
   const equityScore = scoreEquityAllocation(equityAllocation)
   const withdrawalScore = scoreWithdrawalRate(withdrawalRate)

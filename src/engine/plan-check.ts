@@ -3,6 +3,7 @@
 // accounts never to sell from) and returns ranked recommendations for the
 // owner to review. Deterministic: the as-of date is an input, never the clock.
 // Nothing here trades; the owner places every order.
+import { tipsRealYieldFor } from './treasury-yields'
 import { CdLadderError, planCdLadder, type CdLadderPlan } from './cd-ladder'
 import { baseExpensesAt, isLiquidAccount } from './portfolio-math'
 import { glideShareAt } from './retirement-projection'
@@ -713,8 +714,15 @@ export function checkPlan(
       const buys = plan.rungs.filter(rung => rung.buyNow > 0)
       const accountName = plan.accountName ?? plan.accountType
       const label = (rung: (typeof buys)[number]) => {
+        // REQ-MCP-91: quote today's real yield for this maturity when the
+        // Treasury curve is saved, else the rung's saved yield.
         const tipsYield =
-          safe?.instrument === 'tips' ? safeYield(rung.year) : undefined
+          safe?.instrument !== 'tips'
+            ? undefined
+            : profile.marketData?.tipsRealCurve !== undefined &&
+                safeYield(rung.year) !== undefined
+              ? tipsRealYieldFor(profile.marketData, rung.year - asOfYear)
+              : safeYield(rung.year)
         // REQ-MCP-87: no TIPS mature in a gap year until its January auction.
         if (tipsYield !== undefined && gap.has(rung.year))
           return `${rung.year} ${dollars(rung.buyNow)} (no TIPS mature in ${rung.year} yet: hold it in short Treasuries and buy the 10-year TIPS at the January ${rung.year - 10} auction)`

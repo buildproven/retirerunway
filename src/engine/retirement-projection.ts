@@ -20,6 +20,8 @@ import {
   calculateEquityFraction,
   calculatePortfolioValue,
   homeSaleAt,
+  homeSaleFlow,
+  HOME_SALE_EXCLUSION,
   homeSaleYear,
   mortgageBalanceAtYearStart,
   mortgagePaymentEndAge,
@@ -817,11 +819,13 @@ function taxFor(
   other: number,
   inflation: number,
   conversion = 0,
-  age?: number
+  age?: number,
+  homeGain = 0
 ): TaxResult {
   const w = draws.withdrawals
   const preTax = w.employerPlan + w.ira + conversion
-  const gainsNominal = w.taxable * gainFraction
+  // REQ-MCP-92: a taxable home-sale gain is a long-term gain this year.
+  const gainsNominal = w.taxable * gainFraction + homeGain
   // REQ-MCP-83: deferred comp paid while still drawing a salary is taxed on
   // top of the pay, which the model does not hold: at the working marginal
   // rate instead of through the brackets from zero.
@@ -857,7 +861,7 @@ function taxFor(
           ctx.filingStatus
         ) / inflation)
   const taxableOrdinary = Math.max(0, ordinary - deduction)
-  const gains = (w.taxable * gainFraction) / inflation
+  const gains = gainsNominal / inflation
   const federal =
     calculateOrdinaryTax(taxableOrdinary, ctx.filingStatus).total +
     calculateCapitalGainsTax(gains, taxableOrdinary, ctx.filingStatus)
@@ -874,8 +878,8 @@ function taxFor(
       ? ctx.profile.stateExemptsRetirementIncome === true
       : moved.stateExemptsRetirementIncome === true
   const fullBase = exempt
-    ? w.nqdc + other + w.taxable * gainFraction
-    : preTax + w.nqdc + pension + other + w.taxable * gainFraction
+    ? w.nqdc + other + gainsNominal
+    : preTax + w.nqdc + pension + other + gainsNominal
   const stateBase =
     moved === undefined || age === undefined
       ? fullBase
@@ -906,10 +910,12 @@ function magiFor(
   socialSecurity: number,
   pension: number,
   other: number,
-  conversion = 0
+  conversion = 0,
+  homeGain = 0
 ): number {
   const w = draws.withdrawals
   return (
+    homeGain +
     conversion +
     w.employerPlan +
     w.ira +
@@ -1142,25 +1148,35 @@ function stepYear(
       state.hecmLoan = (state.hecmLoan ?? 0) * (1 + hecm.growthRate)
     }
   }
+  let homeGain = 0
   if (profile.homeSale !== undefined && age === homeSaleYear(profile)) {
-    // Proceeds are basis: the gain on a main home is assumed within the
-    // $250,000/$500,000 exclusion, so they add no income (or MAGI).
+    // REQ-MCP-92: the sale amounts are today's dollars, so they grow with
+    // inflation; the mortgage paid off is a fixed debt. The cash is basis;
+    // only a gain over the main-home exclusion (with homeSale.costBasis) is
+    // taxable, in this year, and it counts in MAGI.
     // REQ-MCP-86: a reverse mortgage is repaid first, never more than the
     // proceeds (non-recourse), and the line closes.
     // The line paid the mortgage off when it opened, and that payoff is in
     // the loan owed, so the sale does not pay the mortgage a second time.
     const owed = state.hecmLoan ?? 0
     const sale = homeSaleAt(profile, ctx.asOfDate)
+    const flow =
+      sale === undefined
+        ? { proceeds: 0, taxableGain: 0 }
+        : homeSaleFlow(
+            sale,
+            profile.homeSale.costBasis,
+            inflation,
+            ctx.filingStatus
+          )
     const mortgageAlreadyPaid =
       state.hecmLoan !== undefined ? (sale?.mortgageBalancePaid ?? 0) : 0
     state.hecmLine = undefined
     state.hecmLoan = undefined
-    const proceeds = Math.max(
-      0,
-      (sale?.netProceeds ?? 0) + mortgageAlreadyPaid - owed
-    )
+    const proceeds = Math.max(0, flow.proceeds + mortgageAlreadyPaid - owed)
     balances.taxable += proceeds
     state.taxableBasis += proceeds
+    homeGain = flow.taxableGain
   }
   const gainFraction =
     balances.taxable > 0
@@ -1257,7 +1273,15 @@ function stepYear(
       ctx,
       age,
       t,
-      magiFor(gainFraction, d, socialSecurity, pension, other, current),
+      magiFor(
+        gainFraction,
+        d,
+        socialSecurity,
+        pension,
+        other,
+        current,
+        homeGain
+      ),
       inflation
     )
     if (target === undefined) return 0
@@ -1271,7 +1295,15 @@ function stepYear(
         ? acaCreditFor(
             ctx,
             insurance,
-            magiFor(gainFraction, d, socialSecurity, pension, other, c),
+            magiFor(
+              gainFraction,
+              d,
+              socialSecurity,
+              pension,
+              other,
+              c,
+              homeGain
+            ),
             inflation
           )
         : 0
@@ -1285,7 +1317,8 @@ function stepYear(
         other,
         inflation,
         c,
-        age
+        age,
+        homeGain
       )
     let conversion = 0
     let extra = Math.max(0, spending + medicareCosts - income - forcedTotal)
@@ -1324,7 +1357,8 @@ function stepYear(
     socialSecurity,
     pension,
     other,
-    conversion
+    conversion,
+    homeGain
   )
   state.agiByAge.set(age, tax.agi / inflation)
 
@@ -2074,6 +2108,19 @@ export function projectionWarnings(
     warnings.push(
       `market assumptions: stocks ${pct(market.nearTerm.equity)}, bonds ${pct(market.nearTerm.bond)} and inflation ${pct(market.nearTerm.inflation)} a year for the first ${market.years} years (${market.source}), then the long-run ${pct(market.longRun.equity)}, ${pct(market.longRun.bond)} and ${pct(market.longRun.inflation)}`
     )
+  }
+  // REQ-MCP-92: without a cost basis the sale gain is assumed excluded.
+  const homeSale =
+    profile.homeSale === undefined
+      ? undefined
+      : homeSaleAt(profile, portfolio.asOfDate)
+  if (homeSale !== undefined && profile.homeSale?.costBasis === undefined) {
+    const exclusion = HOME_SALE_EXCLUSION[filingStatusOf(profile)]
+    const realized = homeSale.salePrice - homeSale.sellingCosts
+    if (realized > exclusion)
+      warnings.push(
+        `home sale at ${homeSale.age}: no homeSale.costBasis saved, so the gain is assumed within the $${exclusion.toLocaleString('en-US')} exclusion (no tax). The exclusion is not indexed: if the home cost plus improvements is under about $${Math.round(realized - exclusion).toLocaleString('en-US')} (less after inflation to ${homeSale.age}), part of the gain is taxed that year and raises MAGI. Save homeSale.costBasis`
+      )
   }
   if (profile.safeLadder !== undefined && profile.safeLadder.rungs.length > 0) {
     const { cost, shortfall } = withoutLadderCost(portfolio, profile)

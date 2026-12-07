@@ -30,7 +30,8 @@ import {
 import { registerPortfolioTools } from './portfolio-tools'
 import { SERVER_INSTRUCTIONS } from './instructions'
 import { registerUserDataTools } from './user-data-tools'
-import { registerCrossCheckTools } from './cross-check'
+import { registerTreasuryTools } from './treasury-tool'
+import type { FetchText } from './treasury-tool'
 import { recordTools, registerToolDoor } from './tool-door'
 import { jsonResult } from './result'
 
@@ -74,7 +75,12 @@ function scenarioAssumptions(scenario: Scenario): Record<string, unknown> {
   }
 }
 
-export function createPlanServer(): McpServer {
+export interface PlanServerOptions {
+  /** REQ-MCP-91: reads the Treasury feeds; tests pass a fake. */
+  readonly fetchText?: FetchText
+}
+
+export function createPlanServer(options: PlanServerOptions = {}): McpServer {
   const server = new McpServer(
     {
       name: 'retire-runway',
@@ -202,7 +208,7 @@ export function createPlanServer(): McpServer {
 
   registerPortfolioTools(server)
   registerUserDataTools(server, registry)
-  registerCrossCheckTools(server)
+  registerTreasuryTools(server, options.fetchText)
   registerToolDoor(server, registry)
 
   return server

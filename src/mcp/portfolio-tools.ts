@@ -29,6 +29,7 @@ import {
   DEFAULT_CLAIM_AGES,
   exploreClaimingAges,
 } from '../engine/claiming-explorer'
+import { lifeInsuranceNeed } from '../engine/life-insurance-need'
 import { backtestHistory } from '../engine/historical-backtest'
 import { explainChange } from '../engine/change-explainer'
 import { VERDICT_THRESHOLDS, planVerdict } from '../engine/plan-verdict'
@@ -102,6 +103,7 @@ import {
   compareScenariosInput,
   planCheckInput,
   exploreClaimingAgesInput,
+  lifeInsuranceNeedInput,
   historicalBacktestInput,
   planVerdictInput,
   proposePlanRulesInput,
@@ -1062,7 +1064,7 @@ export function registerPortfolioTools(server: McpServer): void {
     {
       title: 'Explore Roth conversions (v2)',
       description:
-        "Compare Roth conversion strategies on the v2 model, same portfolio, profile and seed: no conversions, fill the 12% bracket, fill the 22% bracket, stay up to the first IRMAA threshold, and stay under the ACA 400% line while anyone is under 65 then up to the first IRMAA threshold (or your own list via strategies: kind none | fillBracket with rate | irmaaTier with tier 0-4 | acaThenIrmaa). Conversions run each retired year to conversionEndAge (default 74), from the IRA first, then the employer plan; their tax is paid from the portfolio, and IRMAA follows two years later. Returns, per strategy: success rate, median balance at the planning age, end balances split pre-tax / Roth / taxable, lifetime tax, IRMAA, ACA credit and amount converted, and each year's conversion with its IRMAA tier; the best strategy (highest success, then median balance, then lowest tax + IRMAA); and three charts (charts.successRates, charts.lifetimeCosts, charts.conversionsByAge). Every figure is in today's dollars.",
+        "Compare Roth conversion strategies on the v2 model, same portfolio, profile and seed: no conversions, fill the 12% bracket, fill the 22% bracket, stay up to the first IRMAA threshold, and stay under the ACA 400% line while anyone is under 65 then up to the first IRMAA threshold (or your own list via strategies: kind none | fillBracket with rate | irmaaTier with tier 0-4 | acaThenIrmaa). Conversions run each retired year to conversionEndAge (default 74), from the IRA first, then the employer plan; their tax is paid from the portfolio, and IRMAA follows two years later. Returns, per strategy: success rate, median balance at the planning age, end balances split pre-tax / Roth / taxable, lifetime tax, IRMAA, ACA credit and amount converted, and each year's conversion with its IRMAA tier; the best strategy (success rates within 1 point of the highest tie; then the larger after-tax end balance, which counts pre-tax money left at the planning age less tax at preTaxTaxRate; then the lower tax + IRMAA); each strategy's afterTaxEndBalance; and three charts (charts.successRates, charts.lifetimeCosts, charts.conversionsByAge). Every figure is in today's dollars.",
       inputSchema: exploreRothConversionsInput,
     },
     async args => {
@@ -1293,6 +1295,56 @@ export function registerPortfolioTools(server: McpServer): void {
               defaultAges: DEFAULT_CLAIM_AGES,
               survivorFromSavedProfileIgnored: profile.survivor !== undefined,
               samePortfolioSeedAndPlanningAgeForEveryPair: true,
+              ...savedAssumption(savedData),
+            },
+          }
+        ),
+      })
+    }
+  )
+
+  // REQ-MCP-93: life insurance need after a death.
+  server.registerTool(
+    'life_insurance_need',
+    {
+      title: 'Life insurance need',
+      description:
+        "How much life insurance keeps the plan at the owner's goal if one spouse dies. For each case ({ deceased: 'self' or 'spouse', deathAge: the owner's age in the year of death }; default both spouses at next year, at the retirement age and at 70) it runs project_retirement with that survivor scenario on the same portfolio and seed and finds the smallest payout, in steps (default $25,000, up to max, default $2,000,000; today's dollars, paid tax-free the next year), that brings the chance of success to target (default goals.successRate, else the GO line). Returns each case's success without cover, the cover needed (0 when already at the goal; null when even max falls short) and the success with it. A need that falls to 0 by a later age says how long a term policy has to run.",
+      inputSchema: lifeInsuranceNeedInput,
+    },
+    async args => {
+      const inputs = await resolveInputs('life_insurance_need', args)
+      if (!inputs.ok) return errorResult(inputs.errors)
+      const { portfolio, profile, savedData } = inputs
+      const seed = args.seed ?? MONTE_CARLO_DEFAULTS.DEFAULT_SEED
+      const need = lifeInsuranceNeed(portfolio, profile, {
+        seed,
+        ...(args.cases === undefined ? {} : { cases: args.cases }),
+        ...(args.target === undefined ? {} : { target: args.target }),
+        ...(args.step === undefined ? {} : { step: args.step }),
+        ...(args.max === undefined ? {} : { max: args.max }),
+      })
+      const output = {
+        warnings: projectionWarnings(portfolio, profile).filter(
+          warning => !warning.startsWith('survivor')
+        ),
+        ...need,
+      }
+      return jsonResult({
+        ...output,
+        provenance: stamp(
+          'life_insurance_need',
+          { ...args, portfolio, profile },
+          output,
+          {
+            seed,
+            assumptions: {
+              asOfDate: portfolio.asOfDate,
+              model: 'project_retirement survivor scenario',
+              dollars: "today's dollars",
+              payout: 'tax-free, the year after the death',
+              search: 'smallest whole step reaching the target',
+              survivorFromSavedProfileReplaced: profile.survivor !== undefined,
               ...savedAssumption(savedData),
             },
           }

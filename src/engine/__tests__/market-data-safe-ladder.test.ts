@@ -516,4 +516,56 @@ describe('REQ-MCP-76: plan_check buys follow the saved safe ladder', () => {
     expect(rec?.trades.every(t => t.symbol.startsWith('TIPS'))).toBe(true)
     expect(check.cdLadder?.rungs.some(r => r.note !== undefined)).toBe(false)
   })
+
+  it("REQ-MCP-91 quotes today's Treasury real yield for each rung's own maturity when the curve is saved", () => {
+    const ladder: SafeLadder = {
+      instrument: 'tips',
+      accountType: '401k',
+      rungs: [
+        { age: 60, amount: 100_000, yield: 0.029 },
+        { age: 61, amount: 150_000, yield: 0.029 },
+      ],
+    }
+    const cashy: Portfolio = {
+      ...portfolio,
+      accounts: [
+        account(
+          'window',
+          '401k',
+          [holding('spy', 'us_equity', 300_000)],
+          400_000
+        ),
+      ],
+    }
+    const check = checkPlan(
+      cashy,
+      {
+        ...profile,
+        safeLadder: ladder,
+        marketData: {
+          asOfDate: '2026-12-04',
+          tipsReal10y: 0.029,
+          tipsRealCurve: [
+            { years: 5, yield: 0.0273 },
+            { years: 7, yield: 0.0281 },
+            { years: 10, yield: 0.029 },
+          ],
+        },
+      },
+      {
+        targetEquityShare: 0.4,
+        cdLadder: {
+          accountType: '401k',
+          firstYear: 2033,
+          lastYear: 2034,
+          total: Math.floor(ladderCost(ladder, 53)),
+        },
+      },
+      '2026-11-24'
+    )
+    const rec = check.recommendations.find(r => r.kind === 'cd_ladder')
+    // 2033 is 7 years out (2.81%); 2034 is 8 years, a third of the way to 10.
+    expect(rec?.action).toMatch(/TIPS maturing 2033, 2\.81% real/)
+    expect(rec?.action).toMatch(/TIPS maturing 2034, 2\.84% real/)
+  })
 })

@@ -57,7 +57,7 @@ and refactor suggestions are Nit at most.
   error messages, analytics, test fixtures, comments or PR text.
 - The notes filter that refuses account, card, ID numbers and passwords must
   still cover every path that stores free text.
-- Data sent to an outside model (`cross_check`, narration) carries plan facts
+- Data sent to an outside model (narration) carries plan facts
   only, never identifiers.
 
 **Determinism**

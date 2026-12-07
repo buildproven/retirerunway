@@ -9,6 +9,7 @@ import {
   calculatePortfolioValue,
   calculateEquityFraction,
   calculateLiquidCash,
+  retirementExpenses,
 } from './portfolio-math'
 import { ALERT_THRESHOLDS } from './config'
 
@@ -116,8 +117,9 @@ function checkCashBuffer(
   const cashAndCDs =
     calculateLiquidCash(portfolio) +
     Math.max(0, profile.planRules?.outsideCash ?? 0)
-  const bufferYears =
-    profile.annualExpenses > 0 ? cashAndCDs / profile.annualExpenses : Infinity
+  // REQ-CF-6: the spending at retirement, after the mortgage payoff drop.
+  const expenses = retirementExpenses(profile, portfolio.asOfDate)
+  const bufferYears = expenses > 0 ? cashAndCDs / expenses : Infinity
 
   if (bufferYears < config.cashBufferMinYears) {
     alerts.push({
@@ -146,7 +148,8 @@ function checkWithdrawalRate(
   const alerts: Alert[] = []
   if (totalValue === 0) return alerts
 
-  const withdrawalRate = profile.annualExpenses / totalValue
+  const withdrawalRate =
+    retirementExpenses(profile, portfolio.asOfDate) / totalValue
 
   if (withdrawalRate > config.withdrawalRateMax) {
     alerts.push({
