@@ -41,6 +41,7 @@ const TOOL_NAMES = [
   'list_snapshots',
   'plan_check',
   'plan_monte_carlo',
+  'plan_settings',
   'plan_verdict',
   'portfolio_analysis',
   'project_retirement',
@@ -52,6 +53,7 @@ const TOOL_NAMES = [
   'save_market_data',
   'save_plan_notes',
   'save_profile',
+  'setup_guide',
   'spending_guardrails',
   'tax_strategy',
   'trade_plan',
@@ -73,6 +75,8 @@ const REQUIRED_ARGUMENTS: Record<string, string[]> = {
   explore_withdrawal_order: [],
   get_briefing: [],
   get_profile: [],
+  plan_settings: [],
+  setup_guide: [],
   historical_backtest: [],
   import_balances: ['asOfDate', 'text'],
   import_positions: ['csv'],
@@ -206,7 +210,7 @@ afterAll(async () => {
 })
 
 describe('REQ-MCP-1: plan MCP server tools and strict schemas', () => {
-  it('REQ-MCP-1 lists exactly the thirty-five plan, portfolio and user data tools, each with a strict input schema', async () => {
+  it('REQ-MCP-1 lists exactly the thirty-seven plan, portfolio and user data tools, each with a strict input schema', async () => {
     const { tools } = await client.listTools()
     expect(tools.map(tool => tool.name).sort()).toEqual(TOOL_NAMES)
     for (const tool of tools) {

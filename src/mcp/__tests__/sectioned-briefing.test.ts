@@ -321,6 +321,7 @@ describe('REQ-MCP-37: get_briefing order, fixes, next actions and version', () =
     expect(Object.keys(content(result))).toEqual([
       'ok',
       'checks',
+      'setup',
       'profile',
       'snapshots',
       'snapshotCount',
@@ -413,15 +414,16 @@ describe('REQ-MCP-37: get_briefing order, fixes, next actions and version', () =
     })
     const b = await briefing()
     expect(b.nextActions).toHaveLength(5)
-    expect(b.nextActions[0]).toEqual({
+    // REQ-MCP-96: while setup is not complete its step comes first.
+    expect(b.nextActions[0].tool).toBe('setup_guide')
+    expect(b.nextActions[1]).toEqual({
       action: expect.stringMatching(/^Set profile/),
       tool: 'save_profile',
     })
-    expect(b.nextActions[1].tool).toBe('import_positions')
-    expect(b.nextActions.slice(2).map(a => a.action)).toEqual([
+    expect(b.nextActions[2].tool).toBe('import_positions')
+    expect(b.nextActions.slice(3).map(a => a.action)).toEqual([
       'Open item: one',
       'Open item: two',
-      'Open item: three',
     ])
   })
 
@@ -435,6 +437,11 @@ describe('REQ-MCP-37: get_briefing order, fixes, next actions and version', () =
     const b = await briefing()
     expect(b.checks).toEqual({ warnings: [], missing: [] })
     expect(b.nextActions).toEqual([
+      // REQ-MCP-96: no spouse or filing status saved yet.
+      {
+        action: expect.stringMatching(/^Setup step 1 of 10/),
+        tool: 'setup_guide',
+      },
       {
         action: expect.stringMatching(
           /^Draft your plan rules with propose_plan_rules/
@@ -447,6 +454,10 @@ describe('REQ-MCP-37: get_briefing order, fixes, next actions and version', () =
     })
     const after = await briefing()
     expect(after.nextActions).toEqual([
+      {
+        action: expect.stringMatching(/^Setup step 1 of 10/),
+        tool: 'setup_guide',
+      },
       { action: expect.stringMatching(/^Run plan_check/), tool: 'plan_check' },
     ])
   })

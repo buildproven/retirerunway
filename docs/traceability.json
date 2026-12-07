@@ -404,7 +404,8 @@
         "src/engine/asset-classes.ts",
         "src/mcp/treasury-tool.ts",
         "src/engine/treasury-yields.ts",
-        "src/engine/life-insurance-need.ts"
+        "src/engine/life-insurance-need.ts",
+        "src/mcp/plan-setup.ts"
       ],
       "tests": [
         "src/mcp/__tests__/server.test.ts",
@@ -473,7 +474,8 @@
         "src/engine/__tests__/treasury-yields.test.ts",
         "src/engine/__tests__/home-sale-tax.test.ts",
         "src/engine/__tests__/life-insurance-need.test.ts",
-        "src/mcp/__tests__/life-insurance-tool.test.ts"
+        "src/mcp/__tests__/life-insurance-tool.test.ts",
+        "src/mcp/__tests__/plan-setup.test.ts"
       ]
     },
     {

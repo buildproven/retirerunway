@@ -44,6 +44,8 @@ import {
   openItemLines,
 } from './plan-notes'
 import type { NoteSections } from './plan-notes'
+import { setupProgress, settingRows, settingsMarkdown } from './plan-setup'
+import type { SetupProgress } from './plan-setup'
 
 /** The newest snapshots get_briefing lists. */
 const BRIEFING_SNAPSHOTS = 5
@@ -197,8 +199,19 @@ export function nextActions(
   missing: readonly MissingInput[],
   sections: NoteSections,
   hasSavedData: boolean,
-  hasPlanRules = false
+  hasPlanRules = false,
+  setup?: SetupProgress
 ): NextAction[] {
+  // REQ-MCP-96: while setup is not complete, its current step comes first.
+  const setupStep: NextAction[] =
+    setup?.current == null
+      ? []
+      : [
+          {
+            action: `Setup step ${setup.current.step} of ${setup.steps.length}, ${setup.current.title}: run setup_guide and ask its questions one at a time`,
+            tool: 'setup_guide',
+          },
+        ]
   // REQ-MCP-47: with saved data, the rule-based recommendations come first after fixes.
   const planCheck: NextAction[] = !hasSavedData
     ? []
@@ -222,6 +235,7 @@ export function nextActions(
       action: `Fix: ${warning.message}`,
       tool: warning.fixWith,
     })),
+    ...setupStep,
     ...planCheck,
     ...missing.map(item => ({
       action: `Set ${item.field}: ${item.why}`,
@@ -281,9 +295,29 @@ export function registerUserDataTools(
         ...notesWarnings(sections),
       ]
       const missing = missingInputs(profile?.profile, snapshots.length > 0)
+      const setup = setupProgress(
+        profile?.profile,
+        snapshots.length > 0,
+        sections,
+        new Date().toISOString().slice(0, 10)
+      )
       return jsonResult({
         ok: true,
         checks: { warnings, missing },
+        // REQ-MCP-96: where the owner is in the guided setup.
+        setup: {
+          complete: setup.complete,
+          done: setup.done,
+          of: setup.of,
+          currentStep:
+            setup.current === null
+              ? null
+              : {
+                  step: setup.current.step,
+                  title: setup.current.title,
+                  needs: setup.current.needs,
+                },
+        },
         profile: profile ?? null,
         snapshots: snapshots.slice(0, BRIEFING_SNAPSHOTS).map(snapshot => ({
           asOfDate: snapshot.asOfDate,
@@ -305,7 +339,8 @@ export function registerUserDataTools(
           missing,
           sections,
           profile !== undefined && snapshots.length > 0,
-          profile?.profile.planRules !== undefined
+          profile?.profile.planRules !== undefined,
+          setup
         ),
         server: { version: packageJson.version, whatsNew: WHATS_NEW },
         // REQ-MCP-73: the live tool list, read fresh by every chat.
@@ -506,6 +541,95 @@ export function registerUserDataTools(
         marketData,
         comparison: compareMarket(marketData),
         updatedAt: saved.value.updatedAt,
+      })
+    }
+  )
+
+  server.registerTool(
+    'setup_guide',
+    {
+      title: 'Guided setup',
+      description:
+        "The onboarding guide. Returns every setup step in the order that moves the result most (household, accounts, income, saving, health cover before 65, taxes, home, today's markets, goals and rules, first review), each with status (done, todo, optional), the settings it still needs, the settings worth asking about once (stillOpen), the questions to ask in plain words and the tool that saves the answers; plus progress and the current step. Ask the current step's questions one at a time, save each answer, then call it again. Reads only; changes nothing.",
+      inputSchema: noInput,
+    },
+    async () => {
+      const read = await fromStore(async () => {
+        const store = openDataStore('setup_guide')
+        const [profile, snapshots, notes] = await Promise.all([
+          store.readProfile(),
+          store.listSnapshots(),
+          store.readNotes(),
+        ])
+        return { profile, snapshots, notes }
+      })
+      if (!read.ok) return errorResult([read.error])
+      const { profile, snapshots, notes } = read.value
+      const progress = setupProgress(
+        profile?.profile,
+        snapshots.length > 0,
+        notes?.sections ?? emptySections(),
+        new Date().toISOString().slice(0, 10)
+      )
+      return jsonResult({
+        ok: true,
+        ...progress,
+        headline: progress.complete
+          ? `Setup complete (${progress.done} of ${progress.of} steps). Use plan_settings to see every setting and review_plan for where the plan stands.`
+          : `Step ${progress.current?.step} of ${progress.steps.length}: ${progress.current?.title} (${progress.done} of ${progress.of} required steps done).`,
+      })
+    }
+  )
+
+  server.registerTool(
+    'plan_settings',
+    {
+      title: 'Plan settings and decisions',
+      description:
+        'Everything that steers the result in one view: every setting the projections read, grouped (Money, Timing, Household, Spending, Income, Saving, Home, Taxes, Investing, Goals and rules, What-ifs saved on the plan), each with its value, where it comes from (you, default, snapshot or not set), how far it can move the result (high, medium, low) and what it does; markdown with one table per group to show as-is; the decisions, confirmed figures and scenarios from the plan notes; and when the profile and snapshot were saved. For the measured effect of each change, run rank_levers. To change a setting, call update_profile with its field. Reads only; changes nothing.',
+      inputSchema: noInput,
+    },
+    async () => {
+      const read = await fromStore(async () => {
+        const store = openDataStore('plan_settings')
+        const [profile, snapshots, notes] = await Promise.all([
+          store.readProfile(),
+          store.listSnapshots(),
+          store.readNotes(),
+        ])
+        return { profile, snapshots, notes }
+      })
+      if (!read.ok) return errorResult([read.error])
+      const { profile, snapshots, notes } = read.value
+      const newest = snapshots.at(0)
+      const snapshot =
+        newest === undefined
+          ? undefined
+          : {
+              asOfDate: newest.asOfDate,
+              totalValue: calculatePortfolioValue(newest.portfolio),
+            }
+      const rows = settingRows(profile?.profile, snapshot)
+      const sections = notes?.sections ?? emptySections()
+      return jsonResult({
+        ok: true,
+        profileSavedAt: profile?.updatedAt ?? null,
+        snapshotAsOf: snapshot?.asOfDate ?? null,
+        ...(profile === undefined
+          ? { message: 'no profile saved: run setup_guide' }
+          : {}),
+        counts: {
+          fromYou: rows.filter(r => r.source === 'you').length,
+          defaults: rows.filter(r => r.source === 'default').length,
+          notSet: rows.filter(r => r.source === 'not set').length,
+        },
+        settings: rows,
+        markdown: settingsMarkdown(rows),
+        decisions: {
+          decisions: sections.decisions.text,
+          confirmedFigures: sections.confirmedFigures.text,
+          scenarios: sections.scenarios.text,
+        },
       })
     }
   )

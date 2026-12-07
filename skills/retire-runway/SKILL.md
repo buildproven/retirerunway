@@ -32,8 +32,15 @@ connected and stop. Do not estimate the numbers instead.
    profile date and snapshot date the answer uses (from
    `assumptions.savedData` in the stamp). Ask for new data only when the saved
    data is missing or the user says it is out of date.
-3. When nothing is saved, ask for the facts the tool needs, and offer to save
-   them with `save_profile` and `import_positions` (with `save: true`).
+3. When nothing is saved, or the briefing's `setup` is not complete, run
+   `setup_guide` and walk the owner through its current step: ask that step's
+   questions one at a time, save each answer (`save_profile`,
+   `import_positions` with `save: true`, or the tool the step names), then
+   call `setup_guide` again for the next step.
+4. When the owner asks what drives the result, what is set, or why a number
+   is what it is, run `plan_settings` and show its `markdown` tables as given,
+   then its decisions. Say which settings are engine defaults rather than the
+   owner's own. For how much each one moves the result, run `rank_levers`.
 
 ## Keep context in the app
 
@@ -603,6 +610,11 @@ server):
   scenarios, confirmed figures, open items, agent log), checked against its
   revision.
 - `get_profile`: show the saved profile and when it was saved.
+- `setup_guide`: the onboarding steps in order, each with its status, what it
+  still needs, the questions to ask and the tool that saves the answers.
+- `plan_settings`: every setting that steers the result, with its value,
+  where it comes from (you, default, snapshot, not set), how far it can move
+  the result and what it does, plus the decisions from the plan notes.
 - `list_snapshots`: list saved snapshots, newest first, with total value.
 - `delete_user_data`: remove the saved profile, plan notes and snapshots. Call
   it with `confirm: true` only after the user asks for deletion in this

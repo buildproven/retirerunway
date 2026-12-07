@@ -249,8 +249,9 @@ is not randomised.
 portfolio engine, for development and offline use in Claude Code. Its plan
 tools are `build_plan`, `analyze_plan`, `compare_plans` and `plan_monte_carlo`; its
 portfolio tools are `import_positions`, `portfolio_analysis`, `tax_strategy`
-and `trade_plan`; its user data tools are `get_briefing`, `save_profile`,
-`get_profile`, `save_plan_notes`, `list_snapshots` and `delete_user_data`. Each tool has a strict input schema. The engine computes
+and `trade_plan`; its user data tools are `get_briefing`, `setup_guide`, `plan_settings`,
+`save_profile`, `get_profile`, `save_plan_notes`, `list_snapshots` and
+`delete_user_data`. Each tool has a strict input schema. The engine computes
 every number; each result carries the skill provenance stamp (input and output
 hashes, assumptions, and the seed for seeded tools). Invalid intake returns
 field-level errors and nothing computed. The same seed gives the same Monte
@@ -914,6 +915,34 @@ taxed federally and by the state and counted in MAGI (so it can cost the ACA
 credit and, two years on, raise IRMAA). Without `costBasis` the gain is
 assumed within the exclusion, and the warnings name the basis below which
 part of it would be taxable.
+
+**Guided setup (REQ-MCP-94).** `setup_guide` returns ten setup steps in the
+order that moves the result most: household, accounts, Social Security and
+other income, saving until work stops, health cover before 65, taxes, home,
+today's markets, goals and working rules, and a first review with decisions
+saved. Each step has a status (`done`, `todo`, or `optional` for the home
+step), the settings it still needs, the settings worth asking about once
+(`stillOpen`), plain-language questions and the tool that saves the answers;
+the result also gives the current step (the first `todo`), the steps done out
+of the required ones, and `complete`. Status comes only from the saved
+profile, whether a snapshot is saved, the decisions notes section and today's
+date (market data older than the stale limit is `todo`). Reads only.
+
+**Settings view (REQ-MCP-95).** `plan_settings` lists every setting the
+projections read, grouped (Money, Timing, Household, Spending, Income,
+Saving, Home, Taxes, Investing, Goals and rules, What-ifs saved on the plan),
+each with its formatted value, its source (`you` when saved, `default` with
+the engine's default value when unset, `snapshot`, or `not set`), a weight
+(`high`, `medium`, `low`) for how far it can move the result, and what it
+does; a markdown table per group; counts by source; the decisions, confirmed
+figures and scenarios notes sections; and when the profile was saved and the
+snapshot's date. With no profile it returns no settings and names
+`setup_guide`. It computes no financial figure and changes nothing.
+
+**Setup in the briefing (REQ-MCP-96).** `get_briefing` returns `setup`
+(complete, done, of, and the current step's number, title and needs) right
+after `checks`, and while setup is not complete its next actions put the
+current step (tool `setup_guide`) right after the warnings.
 
 **Life insurance need (REQ-MCP-93).** `life_insurance_need` finds, for each
 death case (who dies and the owner's age in that year; default both spouses
