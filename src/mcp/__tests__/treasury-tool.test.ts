@@ -23,7 +23,7 @@ const fixtures = resolve(
   '..',
   '..',
   'skills',
-  'retire-runway',
+  'plan',
   'fixtures',
   'treasury'
 )

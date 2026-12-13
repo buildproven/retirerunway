@@ -15,7 +15,7 @@ import {
 import type { PlanIntakeValues, Scenario } from '@/engine/plan'
 import { runPlanMonteCarlo } from '@/engine/plan/monte-carlo'
 import { REGRESSION_FIXTURES } from '@/engine/plan/regression-fixtures'
-import { stamp } from '../../../skills/retire-runway/scripts/provenance'
+import { stamp } from '../../../skills/plan/scripts/provenance'
 import { createPlanServer, intakeErrorField } from '../server'
 
 const repoRoot = resolve(__dirname, '..', '..', '..')

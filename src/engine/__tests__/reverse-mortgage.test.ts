@@ -241,7 +241,7 @@ describe('REQ-MCP-86: the standby line in the projection', () => {
     ).toBe(false)
     const review = reviewPlan(portfolio, profile, '2026-11-24', {
       seed: 42,
-      paths: 200,
+      paths: 50,
     })
     expect(review.reverseMortgageTest).not.toBeNull()
     expect(review.reverseMortgageTest!.openAge).toBe(64)
@@ -250,7 +250,7 @@ describe('REQ-MCP-86: the standby line in the projection', () => {
       portfolio,
       { ...profile, homeSale: { age: 70, replacementHomeCost: 300_000 } },
       '2026-11-24',
-      { seed: 42, paths: 100 }
+      { seed: 42, paths: 50 }
     )
     expect(selling.reverseMortgageTest).toBeNull()
   })

@@ -26,7 +26,7 @@ import { UploadStep } from '../upload-step'
 const csv = readFileSync(
   resolve(
     process.cwd(),
-    'skills/retire-runway/fixtures/csv/generic-sample.csv'
+    'skills/plan/fixtures/csv/generic-sample.csv'
   ),
   'utf8'
 )

@@ -6,6 +6,7 @@ import type {
   McpServer,
   ServerCapabilities,
 } from '@modelcontextprotocol/server'
+import { withRateLimit } from '@/lib/with-rate-limit'
 import { authorizeMcpRequest } from '@/mcp/http-auth'
 import { createPlanServer } from '@/mcp/server'
 import { attachServedSkills } from '@/mcp/skills'
@@ -54,6 +55,11 @@ async function handle(request: Request): Promise<Response> {
   return handler.fetch(request, { authInfo: auth.value })
 }
 
-export const GET = handle
-export const POST = handle
-export const DELETE = handle
+// Rate limit first (REQ-MCP-102, BUI-2425): a flood of bad tokens costs one
+// JWKS-backed verify per request, so the cap runs before the token check.
+// The limiter keeps its counts in memory, per server instance.
+const limited = withRateLimit(handle, 'api')
+
+export const GET = limited
+export const POST = limited
+export const DELETE = limited

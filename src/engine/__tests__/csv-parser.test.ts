@@ -6,7 +6,7 @@ import { matchAssetClass, parsePortfolioCSV } from '../csv-parser'
 const FIDELITY_2026_CSV = readFileSync(
   resolve(
     __dirname,
-    '../../../skills/retire-runway/fixtures/csv/fidelity-2026.csv'
+    '../../../skills/plan/fixtures/csv/fidelity-2026.csv'
   ),
   'utf8'
 )

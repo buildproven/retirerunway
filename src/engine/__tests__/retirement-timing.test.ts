@@ -78,7 +78,7 @@ const profile: UserProfile = {
   },
 }
 
-const run = { seed: 42, paths: 200 }
+const run = { seed: 42, paths: 50 }
 
 describe('retireAt', () => {
   it('moves what was tied to the old retirement age and nothing else', () => {

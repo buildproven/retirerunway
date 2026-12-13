@@ -21,7 +21,7 @@ const fixtureDir = resolve(
   '..',
   '..',
   'skills',
-  'retire-runway',
+  'plan',
   'fixtures',
   'csv'
 )

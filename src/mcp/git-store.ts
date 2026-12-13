@@ -13,6 +13,13 @@
 // never replaces a file another writer changed: on a 409 (or a 422 for a
 // missing sha) it retries once with the same sha, which succeeds only when the
 // branch moved and the file did not, and otherwise reports the conflict.
+// A folder the contents API cuts at 1,000 entries is listed in full through the
+// Git Trees API (REQ-MCP-97, REQ-MCP-98).
+// Before it saves a file the store reads the repo once
+// (GET /repos/{owner}/{repo}) and refuses a repo GitHub reports as public, so
+// retirement data never lands in a public repo (REQ-MCP-100, REQ-MCP-101).
+// Reads and deletes are not checked: they put no data in the repo, and a
+// delete must still clear data out of a repo that was made public.
 // Error text names the repo path and status and never holds the token.
 import type {
   DataStore,
@@ -55,9 +62,13 @@ const GIT_ENV = [REPO_ENV, PATH_ENV, APP_ID_ENV, APP_KEY_ENV] as const
 
 const API = 'https://api.github.com'
 const API_VERSION = '2022-11-28'
-// The contents API lists at most 1,000 entries of a directory.
+// The contents API lists at most 1,000 entries of a directory; a folder that
+// reaches it is listed again through the Git Trees API.
 const LISTING_LIMIT = 1000
 const DETAIL_LIMIT = 200
+// GitHub's secondary rate limit allows at most 100 concurrent requests, so a
+// folder of snapshots is read a few at a time.
+const READ_CONCURRENCY = 10
 const REPO_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9._-]+$/
 
 /**
@@ -101,6 +112,41 @@ interface DirEntry {
   /** `file` or `dir`; undefined when the listing leaves it out. */
   readonly type?: string
   readonly sha?: string
+}
+
+/**
+ * `work` over `items` with at most `limit` running at once; results keep the
+ * order of `items`. After a failure no further item starts, and the first
+ * failure is thrown.
+ */
+async function mapLimit<T, R>(
+  items: readonly T[],
+  limit: number,
+  work: (item: T) => Promise<R>
+): Promise<R[]> {
+  const results: R[] = new Array<R>(items.length)
+  let next = 0
+  let failed = false
+  const lane = async (): Promise<void> => {
+    while (!failed && next < items.length) {
+      const index = next
+      next += 1
+      try {
+        results[index] = await work(items[index])
+      } catch (error) {
+        failed = true
+        throw error
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane))
+  return results
+}
+
+function sortEntries(entries: DirEntry[]): DirEntry[] {
+  return entries.sort((a, b) =>
+    a.name < b.name ? -1 : a.name > b.name ? 1 : 0
+  )
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -163,6 +209,8 @@ export class GitStore implements DataStore {
   private readonly tokens = new Set<string>()
   private readonly tool: string
   private readonly fetchImpl: Fetch
+  /** The repo check, kept once it passes; a failed check is run again. */
+  private checked: Promise<void> | undefined
 
   constructor(options: GitStoreOptions) {
     const [, name] = options.repo.split('/')
@@ -298,6 +346,45 @@ export class GitStore implements DataStore {
     return undefined
   }
 
+  /**
+   * Refuses to save into a public repo. Reads the repo once and keeps the
+   * answer once it is private, so many saves share one request. A repo GitHub
+   * reports as public is refused on every save, as the owner may make it
+   * private at any time. A 404 passes, because the token cannot see the repo
+   * and the write then reports that itself, and so does a reply with no
+   * boolean `private` field; only `private: false` is refused. Any other
+   * failure stops the save.
+   */
+  private ensurePrivate(): Promise<void> {
+    if (this.checked === undefined) {
+      const check = this.checkPrivate()
+      this.checked = check
+      check.catch(() => {
+        if (this.checked === check) this.checked = undefined
+      })
+    }
+    return this.checked
+  }
+
+  private async checkPrivate(): Promise<void> {
+    const reply = await this.request(
+      'GET',
+      `${API}/repos/${this.repo}`,
+      this.repo,
+      REPO_ENV
+    )
+    if (reply.status === 404) return
+    if (!isSuccess(reply.status)) {
+      throw this.statusError(REPO_ENV, this.repo, reply)
+    }
+    if (isRecord(reply.body) && reply.body.private === false) {
+      throw new UserStoreError(
+        REPO_ENV,
+        `${this.repo} is a public GitHub repo, so retirement data saved there would be public: make it private, or point ${REPO_ENV} at a private repo; nothing was saved`
+      )
+    }
+  }
+
   private contentsUrl(file: string): string {
     const segments = [...this.segments, ...file.split('/').filter(Boolean)]
     return `${API}/repos/${this.repo}/contents/${segments.map(encodeURIComponent).join('/')}`
@@ -345,14 +432,19 @@ export class GitStore implements DataStore {
     if (!Array.isArray(reply.body)) {
       throw new UserStoreError(field, `${where} is not a folder`)
     }
-    if (reply.body.length >= LISTING_LIMIT) {
-      throw new UserStoreError(
-        field,
-        `${where} holds ${LISTING_LIMIT} or more entries, the most the GitHub contents API lists, so the list may be incomplete`
-      )
-    }
-    const entries: DirEntry[] = []
-    for (const value of reply.body) {
+    const listed =
+      reply.body.length >= LISTING_LIMIT
+        ? await this.listTree(dir, field, where)
+        : reply.body
+    return sortEntries(this.dirEntries(listed, field, where))
+  }
+
+  private dirEntries(
+    values: readonly unknown[],
+    field: string,
+    where: string
+  ): DirEntry[] {
+    return values.map(value => {
       const entry = dirEntry(value)
       if (entry === undefined) {
         throw new UserStoreError(
@@ -360,11 +452,113 @@ export class GitStore implements DataStore {
           `GitHub listed ${where} in an unknown form`
         )
       }
-      entries.push(entry)
-    }
-    return entries.sort((a, b) =>
-      a.name < b.name ? -1 : a.name > b.name ? 1 : 0
+      return entry
+    })
+  }
+
+  /**
+   * The error for a folder the contents API cut at its limit and the Git
+   * Trees API could not list in full.
+   */
+  private limitError(
+    field: string,
+    where: string,
+    reason: string
+  ): UserStoreError {
+    return new UserStoreError(
+      field,
+      `${where} holds ${LISTING_LIMIT} or more entries, the most the GitHub contents API lists, and ${reason}, so the list may be incomplete`
     )
+  }
+
+  /**
+   * Every entry of a folder the contents API cut at its limit, from the Git
+   * Trees API. The tree is read by the folder's sha, taken from the listing of
+   * its parent folder, so no branch name is needed. Entries come back in the
+   * contents API form (`name`, `type`, `sha`).
+   */
+  private async listTree(
+    dir: string,
+    field: string,
+    where: string
+  ): Promise<unknown[]> {
+    const names = dir.split('/').filter(Boolean)
+    const name = names.pop()
+    if (name === undefined) {
+      throw this.limitError(
+        field,
+        where,
+        'the data folder itself has no tree to read'
+      )
+    }
+    const parent = names.join('/')
+    const parentWhere = this.where(parent)
+    const parentReply = await this.request(
+      'GET',
+      this.contentsUrl(parent),
+      parentWhere,
+      field
+    )
+    if (!isSuccess(parentReply.status)) {
+      throw this.limitError(
+        field,
+        where,
+        `GitHub returned ${parentReply.status} for ${parentWhere}, which holds its tree sha`
+      )
+    }
+    const folder = Array.isArray(parentReply.body)
+      ? parentReply.body
+          .map(dirEntry)
+          .find(entry => entry?.name === name && entry.type === 'dir')
+      : undefined
+    if (folder?.sha === undefined) {
+      throw this.limitError(
+        field,
+        where,
+        `GitHub gave no tree sha for it in ${parentWhere}`
+      )
+    }
+    const reply = await this.request(
+      'GET',
+      `${API}/repos/${this.repo}/git/trees/${encodeURIComponent(folder.sha)}`,
+      where,
+      field
+    )
+    if (!isSuccess(reply.status)) {
+      throw this.limitError(
+        field,
+        where,
+        `the Git Trees API returned ${reply.status}`
+      )
+    }
+    const body = reply.body
+    if (!isRecord(body) || !Array.isArray(body.tree)) {
+      throw this.limitError(
+        field,
+        where,
+        'the Git Trees API gave no list of entries'
+      )
+    }
+    if (body.truncated === true) {
+      throw this.limitError(
+        field,
+        where,
+        'the Git Trees API cut its own list short'
+      )
+    }
+    return body.tree.map((item: unknown) => {
+      if (!isRecord(item)) return item
+      const { path, type, sha } = item
+      return {
+        name: path,
+        ...(type === 'tree'
+          ? { type: 'dir' }
+          : type === 'blob'
+            ? { type: 'file' }
+            : {}),
+        sha,
+      }
+    })
   }
 
   private isConflict(reply: Reply): boolean {
@@ -387,6 +581,7 @@ export class GitStore implements DataStore {
     sha: string | undefined,
     content?: string
   ): Promise<void> {
+    if (method === 'PUT') await this.ensurePrivate()
     const field = fieldFor(file)
     const where = this.where(file)
     const body: Record<string, unknown> = {
@@ -484,7 +679,7 @@ export class GitStore implements DataStore {
 
   async listSnapshots(): Promise<SavedSnapshot[]> {
     const dates = await this.dates()
-    return Promise.all(dates.map(date => this.readSnapshot(date)))
+    return mapLimit(dates, READ_CONCURRENCY, date => this.readSnapshot(date))
   }
 
   async newestSnapshot(): Promise<SavedSnapshot | undefined> {
@@ -539,13 +734,26 @@ export class GitStore implements DataStore {
 }
 
 /**
+ * True on Vercel, which sets VERCEL for every build and function. A function
+ * has no disk that outlives its request, so the local folder store cannot
+ * hold saved data there (REQ-MCP-103).
+ */
+function isHostedRuntime(
+  env: Readonly<Record<string, string | undefined>>
+): boolean {
+  return (env.VERCEL ?? '') !== ''
+}
+
+/**
  * The store the environment names for `tool`: the GitHub repo store when
  * RETIRE_RUNWAY_DATA_REPO, RETIRE_RUNWAY_DATA_PATH,
  * RETIRE_RUNWAY_GITHUB_APP_ID and RETIRE_RUNWAY_GITHUB_APP_PRIVATE_KEY are
- * all set, the local folder store when none is. Throws a UserStoreError
- * naming the missing variables when only some are set, so data never goes to
- * the wrong place unnoticed. A GitHub App failure (not installed on the repo,
- * a bad key) is an error of the repo store, never a switch to the folder.
+ * all set, the local folder store when none is and the server does not run
+ * on Vercel (REQ-MCP-103: there it throws a UserStoreError naming the
+ * variables to set, never a fallback to a folder that is erased). Throws a
+ * UserStoreError naming the missing variables when only some are set, so data
+ * never goes to the wrong place unnoticed. A GitHub App failure (not
+ * installed on the repo, a bad key) is an error of the repo store, never a switch to the folder.
  */
 export function openDataStore(
   tool: string,
@@ -553,12 +761,20 @@ export function openDataStore(
   fetchImpl?: Fetch
 ): DataStore {
   const set = GIT_ENV.filter(name => (env[name] ?? '') !== '')
-  if (set.length === 0) return UserStore.fromEnv(env)
+  if (set.length === 0) {
+    if (isHostedRuntime(env)) {
+      throw new UserStoreError(
+        REPO_ENV,
+        `this server runs on Vercel, where a local folder is erased between requests, so saved data would be lost: set all of ${GIT_ENV.join(', ')} to keep data in a private GitHub repo; nothing was read or saved`
+      )
+    }
+    return UserStore.fromEnv(env)
+  }
   const missing = GIT_ENV.filter(name => !set.includes(name))
   if (missing.length > 0) {
     throw new UserStoreError(
       missing[0],
-      `${set.join(' and ')} ${set.length === 1 ? 'is' : 'are'} set but ${missing.join(' and ')} ${missing.length === 1 ? 'is' : 'are'} not: set all of ${GIT_ENV.join(', ')} to keep data in a GitHub repo, or none to keep it in the local folder`
+      `${set.join(' and ')} ${set.length === 1 ? 'is' : 'are'} set but ${missing.join(' and ')} ${missing.length === 1 ? 'is' : 'are'} not: set all of ${GIT_ENV.join(', ')} to keep data in a GitHub repo${isHostedRuntime(env) ? '' : ', or none to keep it in the local folder'}`
     )
   }
   const repo = env[REPO_ENV] ?? ''

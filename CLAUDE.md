@@ -27,7 +27,7 @@
 - `src/engine/` — Deterministic modelling (scenarios, risk scores, trade plans, CD logic, projections). No AI here — must be auditable and reproducible.
 - `src/ai/` — AI orchestration (BYOK adapter, prompt templates, narration)
 - `src/store/` — Zustand stores
-- `skills/retire-runway/` — Claude Code skill wrapping the engine. Ships tool CLIs + provenance system; same determinism contract as the engine.
+- `skills/plan/` — Claude Code skill wrapping the engine. Ships tool CLIs + provenance system; same determinism contract as the engine.
 
 ## Requirements, design, traceability
 
@@ -110,7 +110,7 @@ npm run test:coverage       # Coverage report
 ### Determinism (engine + skill)
 
 - **No `Math.random()` or wall-clock reads on reproducibility-critical paths** — CSV parsing, Plaid mapping, report generation, provenance hashing, projection outputs, anything that flows into a `provenance` block. UI-only alert IDs in `alerts.ts` / `plaid-mapper.ts` may use wall-clock values only when they do not feed a hash. CSV and Plaid IDs use the 128-bit-width `stableId()` derived from content. Import and report `asOfDate`/`generatedAt` values are explicit inputs.
-- **Canonicalize recursively before hashing.** Top-level-only key sort silently breaks determinism on nested reorder. `sortKeys()` in `skills/retire-runway/scripts/provenance.ts` throws on non-plain objects (Date, Map, Set) rather than serializing to `{}` and colliding.
+- **Canonicalize recursively before hashing.** Top-level-only key sort silently breaks determinism on nested reorder. `sortKeys()` in `skills/plan/scripts/provenance.ts` throws on non-plain objects (Date, Map, Set) rather than serializing to `{}` and colliding.
 - **Validate skill inputs as plain objects.** Arrays/primitives/null must be rejected at the CLI boundary via `assertPlainObject`, not silently coerced.
 - **Content-hash IDs need ≥128 bits** if ever used as primary keys (32 hex chars). 48 bits collides.
 
@@ -123,7 +123,7 @@ npm run test:coverage       # Coverage report
 ### Testing
 
 - **Assert correctness, not just structure.** Structural assertions (object has key X) pass even when the engine silently inverts a sign. Every engine output needs at least one value/range/monotonicity assertion.
-- Real CSV fixtures live in `skills/retire-runway/fixtures/csv/` (Fidelity, Schwab, Vanguard, generic, malformed). Use these for parser tests — don't inline CSV strings.
+- Real CSV fixtures live in `skills/plan/fixtures/csv/` (Fidelity, Schwab, Vanguard, generic, malformed). Use these for parser tests — don't inline CSV strings.
 - Commit fixtures directly. Never generate fixtures inline via `node -e` in test setup — races on parallel runs.
 - Prefer `readFileSync` over `execFileSync('cat', ...)` in tests (platform fragility).
 
@@ -143,3 +143,20 @@ npm run test:coverage       # Coverage report
 ---
 
 **Last Updated:** 2026-08-22
+
+## Pull requests and merging (the same in every buildproven repo)
+
+The owner's rule (2026-12-11): merges are automatic and every repo works the
+same way. This section is word for word the same in every repo; change it
+everywhere or nowhere.
+
+- Branch from the default branch; never push to it directly.
+- Run this repo's own checks before pushing (Commands above).
+- Open the PR as soon as the branch is pushed and turn on auto-merge:
+  `gh api -X PUT repos/buildproven/<repo>/pulls/<n>/ccr/auto_merge -f merge_method=squash`.
+  GitHub squash-merges it once the required checks pass.
+- If auto-merge is refused and every check is green, merge it:
+  `gh api -X PUT repos/buildproven/<repo>/pulls/<n>/merge -f merge_method=squash`.
+- Never merge past a failed check, never approve, never skip or delete a test
+  to get green. A `hold` label keeps a PR open on purpose.
+- Code review (`/code-review`) is welcome but is not a merge gate.

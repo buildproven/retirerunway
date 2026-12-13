@@ -121,7 +121,11 @@ const profile: UserProfile = {
   marketData,
 }
 
+// The safe-ladder and rule tests below decide from the success rate, so they
+// keep 200 paths. Plan reviews run about 150 projections each (BUI-2515), so
+// they use the reduced budget: they check rules and wording, not precision.
 const run = { seed: 42, paths: 200 }
+const reviewRun = { seed: 42, paths: 50 }
 
 describe('REQ-MCP-75: market data drives the forecast returns', () => {
   it('REQ-MCP-75 sets stocks to the forecasts average, bonds to the Treasury yield and inflation to the breakeven', () => {
@@ -430,13 +434,13 @@ describe('REQ-MCP-76: a held-to-maturity safe ladder', () => {
 
 describe('REQ-MCP-77: the review stands on the proposed rules when they are working settings', () => {
   it('REQ-MCP-77 approve mode asks the owner; auto mode applies the rules and asks nothing about them', () => {
-    const approve = reviewPlan(portfolio, profile, '2026-11-24', run)
+    const approve = reviewPlan(portfolio, profile, '2026-11-24', reviewRun)
     expect(approve.rules.mode).toBe('approve')
     const auto = reviewPlan(
       portfolio,
       { ...profile, goals: { autoApplyRules: true } },
       '2026-11-24',
-      run
+      reviewRun
     )
     expect(auto.rules.mode).toBe('auto')
     expect(
@@ -450,25 +454,23 @@ describe('REQ-MCP-77: the review stands on the proposed rules when they are work
       expect(
         approve.ownerDecisions.some(d => d.startsWith('Approve or decline'))
       ).toBe(true)
-    // Two full plan reviews: 16-17s on a slow runner, over the 15s default.
-  }, 60_000)
+  })
 
   it('REQ-MCP-77 flags missing market data in the review', () => {
     const bare = reviewPlan(
       portfolio,
       { ...profile, marketData: undefined },
       '2026-11-24',
-      run
+      reviewRun
     )
     expect(bare.dataToRefresh.some(d => d.startsWith('No market data'))).toBe(
       true
     )
-    const stale = reviewPlan(portfolio, profile, '2027-02-01', run)
+    const stale = reviewPlan(portfolio, profile, '2027-02-01', reviewRun)
     expect(
       stale.dataToRefresh.some(d => /Market data is \d+ days old/.test(d))
     ).toBe(true)
-    // Full plan reviews: over the 15s default on slow runners.
-  }, 60_000)
+  })
 })
 
 describe('REQ-MCP-76: plan_check buys follow the saved safe ladder', () => {

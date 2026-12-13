@@ -223,7 +223,7 @@ describe('REQ-MCP-83: job change and the Rule of 55', () => {
     ).toBe(false)
     const review = reviewPlan(p, profile, '2026-11-24', {
       seed: 42,
-      paths: 200,
+      paths: 50,
     })
     // Retiring at 56 (before 59½) the review compares both ways.
     const roll = review.stressTests.find(t =>

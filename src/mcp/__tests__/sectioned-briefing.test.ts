@@ -38,7 +38,7 @@ const fixture = readFileSync(
     '..',
     '..',
     'skills',
-    'retire-runway',
+    'plan',
     'fixtures',
     'csv',
     'fidelity-sample.csv'

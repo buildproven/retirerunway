@@ -41,13 +41,65 @@ function normalizeLicenses(value) {
   return Array.isArray(value) ? value : [value]
 }
 
-function licenseIdentifiers(value) {
-  if (typeof value !== 'string' || value.trim() === '') return []
-  return String(value)
-    .replace(/[()]/g, '')
-    .split(/\s+(?:OR|AND)\s+/)
-    .map(license => license.trim())
-    .filter(Boolean)
+function tokenizeExpression(value) {
+  return value.match(/\(|\)|[^\s()]+/g) || []
+}
+
+// Evaluates an SPDX license expression: `AND` binds tighter than `OR`,
+// parentheses group. `isApproved(identifier)` decides one license. Returns
+// false for a malformed expression (fail closed).
+function evaluateLicenseExpression(value, isApproved) {
+  if (typeof value !== 'string') return false
+  const tokens = tokenizeExpression(value)
+  if (tokens.length === 0) return false
+
+  let position = 0
+  const isOperator = token => token === 'OR' || token === 'AND'
+  const fail = () => {
+    throw new SyntaxError('malformed license expression')
+  }
+
+  function parseOr() {
+    let result = parseAnd()
+    while (tokens[position] === 'OR') {
+      position += 1
+      const right = parseAnd()
+      result = result || right
+    }
+    return result
+  }
+
+  function parseAnd() {
+    let result = parsePrimary()
+    while (tokens[position] === 'AND') {
+      position += 1
+      const right = parsePrimary()
+      result = result && right
+    }
+    return result
+  }
+
+  function parsePrimary() {
+    const token = tokens[position]
+    if (token === undefined || token === ')' || isOperator(token)) fail()
+    position += 1
+    if (token === '(') {
+      const inner = parseOr()
+      if (tokens[position] !== ')') fail()
+      position += 1
+      return inner
+    }
+    return isApproved(token)
+  }
+
+  try {
+    const result = parseOr()
+    if (position !== tokens.length) fail()
+    return result
+  } catch (error) {
+    if (error instanceof SyntaxError) return false
+    throw error
+  }
 }
 
 function isAllowed(packageReference, licenseValue) {
@@ -55,17 +107,17 @@ function isAllowed(packageReference, licenseValue) {
   const licenseExpressions = normalizeLicenses(licenseValue)
   if (licenseExpressions.length === 0) return false
 
-  return licenseExpressions.every(licenseExpression => {
-    const identifiers = licenseIdentifiers(licenseExpression)
-    if (identifiers.length === 0) return false
-    return identifiers.every(license => {
-      if (APPROVED_LICENSES.has(license)) return true
-      if (APPROVED_PACKAGE_LICENSES.get(name)?.has(license)) return true
-      return (
-        license === APPROVED_SHARP_LICENSE && APPROVED_SHARP_LIBVIPS.test(name)
-      )
-    })
-  })
+  const isApproved = license => {
+    if (APPROVED_LICENSES.has(license)) return true
+    if (APPROVED_PACKAGE_LICENSES.get(name)?.has(license)) return true
+    return (
+      license === APPROVED_SHARP_LICENSE && APPROVED_SHARP_LIBVIPS.test(name)
+    )
+  }
+
+  return licenseExpressions.every(licenseExpression =>
+    evaluateLicenseExpression(licenseExpression, isApproved)
+  )
 }
 
 function validateLicenses(data) {

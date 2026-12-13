@@ -37,7 +37,7 @@ describe('Skills extension', () => {
     const result = await client.readResource({ uri })
     const first = result.contents[0] as { text?: string }
     expect(first.text).toBe(skillText)
-    expect(first.text).toMatch(/^---\nname: retire-runway\n/)
+    expect(first.text).toMatch(/^---\nname: plan\n/)
   })
 
   it('keeps the tools beside the skill', async () => {

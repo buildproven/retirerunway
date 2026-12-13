@@ -14,9 +14,22 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest'
 import type { UserProfile } from '@/engine/types'
 import { createPlanServer } from '../server'
+
+// plan_verdict takes a seed but no path count, and it runs the projection, the
+// backtest and the spending search at the default 1,000 paths: 12 s on a loaded
+// Mac (BUI-2515). The test checks the verdict's shape and that two calls agree,
+// not Monte Carlo precision, so every tool call here runs 100 paths.
+vi.mock('@/engine/config', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/engine/config')>()
+  return {
+    ...actual,
+    MONTE_CARLO_DEFAULTS: { ...actual.MONTE_CARLO_DEFAULTS, NUM_PATHS: 100 },
+  }
+})
 
 const fixture = readFileSync(
   resolve(
@@ -25,7 +38,7 @@ const fixture = readFileSync(
     '..',
     '..',
     'skills',
-    'retire-runway',
+    'plan',
     'fixtures',
     'csv',
     'fidelity-sample.csv'
@@ -97,7 +110,9 @@ afterEach(() => {
 
 describe('REQ-MCP-56 plan_verdict', () => {
   it('REQ-MCP-56 returns a verdict, the measures and at most five actions, reproducibly', async () => {
-    const out = ok(await call('plan_verdict', { asOfDate: '2026-11-21' }))
+    const out = ok(
+      await call('plan_verdict', { asOfDate: '2026-11-21', seed: 42 })
+    )
     expect(['GO', 'CAUTION', 'DELAY']).toContain(out.verdict)
     const measures = out.measures as {
       successRate: number
@@ -110,7 +125,9 @@ describe('REQ-MCP-56 plan_verdict', () => {
     expect((out.actions as string[]).length).toBeLessThanOrEqual(5)
     const provenance = out.provenance as { tool: string; outputHash: string }
     expect(provenance.tool).toBe('plan_verdict')
-    const again = ok(await call('plan_verdict', { asOfDate: '2026-11-21' }))
+    const again = ok(
+      await call('plan_verdict', { asOfDate: '2026-11-21', seed: 42 })
+    )
     expect((again.provenance as { outputHash: string }).outputHash).toBe(
       provenance.outputHash
     )

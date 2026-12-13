@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest'
 import { createPlanServer } from '../server'
 
 const repoRoot = resolve(__dirname, '..', '..', '..')
-const skillDir = resolve(repoRoot, 'skills/retire-runway')
+const skillDir = resolve(repoRoot, 'skills/plan')
 const PRODUCTION_MCP_URL = 'https://retire-runway.vercel.app/api/mcp'
 
 const SKILL_TOOLS = [
@@ -66,7 +66,7 @@ function readJson(path: string): unknown {
 }
 
 function readSkill(): { frontmatter: Record<string, string>; body: string } {
-  const text = read('skills/retire-runway/SKILL.md')
+  const text = read('skills/plan/SKILL.md')
   const match = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
   if (!match) throw new Error('SKILL.md has no frontmatter block')
   const frontmatter: Record<string, string> = {}
@@ -182,7 +182,7 @@ describe('REQ-PLUGIN-3: the skill uses the hosted tools and the saved data', () 
   })
 
   it('REQ-PLUGIN-3 has no local path or install step', () => {
-    const text = read('skills/retire-runway/SKILL.md')
+    const text = read('skills/plan/SKILL.md')
     expect(text).not.toMatch(/~\//)
     expect(text).not.toMatch(/\/(Users|home)\//)
     expect(text).not.toMatch(/on (this|the user's) machine/i)

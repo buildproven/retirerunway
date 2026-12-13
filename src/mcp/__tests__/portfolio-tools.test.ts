@@ -29,7 +29,7 @@ import {
 import { calculateTaxBreakdown } from '@/engine/tax-brackets'
 import { generateTradePlan } from '@/engine/trade-plan'
 import type { Portfolio, UserProfile } from '@/engine/types'
-import { stamp } from '../../../skills/retire-runway/scripts/provenance'
+import { stamp } from '../../../skills/plan/scripts/provenance'
 import { createPlanServer } from '../server'
 
 const fixtureDir = resolve(
@@ -38,7 +38,7 @@ const fixtureDir = resolve(
   '..',
   '..',
   'skills',
-  'retire-runway',
+  'plan',
   'fixtures',
   'csv'
 )

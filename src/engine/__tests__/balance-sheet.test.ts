@@ -13,7 +13,7 @@ import type { UserProfile } from '../types'
 const text = readFileSync(
   join(
     __dirname,
-    '../../../skills/retire-runway/fixtures/balances/empower-sample.txt'
+    '../../../skills/plan/fixtures/balances/empower-sample.txt'
   ),
   'utf8'
 )

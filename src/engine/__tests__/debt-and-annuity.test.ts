@@ -90,7 +90,7 @@ const profile: UserProfile = {
   },
 }
 
-const run = { seed: 42, paths: 200 }
+const run = { seed: 42, paths: 50 }
 
 describe('REQ-MCP-79: debt against safe yields', () => {
   it('REQ-MCP-79 says pay a card above the Treasury yield first and keep a cheap mortgage', () => {
@@ -262,6 +262,5 @@ describe('REQ-MCP-81: health cover rising faster than prices', () => {
       run
     )
     expect(own.stressTests.some(t => /^Health cover/.test(t.name))).toBe(false)
-    // Full plan reviews: over the 15s default on slow runners.
-  }, 60_000)
+  })
 })

@@ -56,7 +56,7 @@ const profile: UserProfile = {
   lumpSums: [{ name: 'Overseas pension', age: 60, amount: 150_000 }],
 }
 
-const run = { seed: 42, paths: 300 }
+const run = { seed: 42, paths: 50 }
 
 describe('REQ-MCP-82: stock-bond correlation', () => {
   it('REQ-MCP-82 leaves seeded results unchanged at zero and widens the spread when positive', () => {

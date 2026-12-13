@@ -355,35 +355,52 @@ describe('REQ-MCP-47 plan check', () => {
       checkPlan(portfolio, profile, { targetEquityShare: 1.2 }, '2026-11-20')
     ).toThrow('from 0 to 1')
   })
-  it('REQ-MCP-71 with a safe ladder saved, the glide share is of the money outside the ladder, as the projection runs it', () => {
-    // $1,000,000 with $800K stocks; the ladder costs $100K today (one rung at 60, yield 0).
-    // 60% of the other $900K is $540K of stocks, 54% of the whole; $260K is above it.
-    const withLadder: UserProfile = {
-      ...profile,
-      glidePath: [{ age: 53, equityShare: 0.6 }],
-      safeLadder: {
-        instrument: 'tips',
-        accountType: '401k',
-        rungs: [{ age: 60, amount: 100_000, yield: 0 }],
-      },
-    }
+  const withLadder: UserProfile = {
+    ...profile,
+    glidePath: [{ age: 53, equityShare: 0.6 }],
+    safeLadder: {
+      instrument: 'tips',
+      accountType: '401k',
+      rungs: [{ age: 60, amount: 100_000, yield: 0 }],
+    },
+  }
+  // Rules without a share: only callers outside the typed schema can send this.
+  const noShare = { minCashBufferYears: 0 } as unknown as PlanRules
+  it('REQ-MCP-71 a given rules.targetEquityShare is the target, even with a glide path and safe ladder saved', () => {
+    // $1,000,000 with $800K stocks; a 25% target leaves $550K above it.
     const r = checkPlan(
       portfolio,
       withLadder,
       { targetEquityShare: 0.25, minCashBufferYears: 0 },
       '2026-11-20'
     )
+    expect(r.measures.targetEquityShare).toBe(0.25)
+    expect(r.measures.excessEquity).toBeCloseTo(550_000, 6)
+  })
+  it('REQ-MCP-71 without rules.targetEquityShare, the glide share is of the money outside the ladder, as the projection runs it', () => {
+    // The ladder costs $100K today (one rung at 60, yield 0).
+    // 60% of the other $900K is $540K of stocks, 54% of the whole; $260K is above it.
+    const r = checkPlan(portfolio, withLadder, noShare, '2026-11-20')
     expect(r.measures.targetEquityShare).toBeCloseTo(0.54, 10)
     expect(r.measures.excessEquity).toBeCloseTo(260_000, 6)
     // Without the ladder the same path is a share of the whole: $200K above 60%.
     const noLadder = checkPlan(
       portfolio,
       { ...withLadder, safeLadder: undefined },
-      { targetEquityShare: 0.25, minCashBufferYears: 0 },
+      noShare,
       '2026-11-20'
     )
     expect(noLadder.measures.targetEquityShare).toBe(0.6)
     expect(noLadder.measures.excessEquity).toBeCloseTo(200_000, 6)
+    // With neither a share nor a glide path there is no target.
+    expect(() =>
+      checkPlan(
+        portfolio,
+        { ...withLadder, glidePath: undefined },
+        noShare,
+        '2026-11-20'
+      )
+    ).toThrow('required when no glidePath is saved')
   })
   it('REQ-MCP-47 a rebalance sale is spread over the stock funds in proportion, so the largest fund is not emptied first', () => {
     // $800K stocks of $1M; 50% target: $300K to sell. The joint account is

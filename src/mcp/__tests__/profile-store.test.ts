@@ -39,14 +39,14 @@ const repoRoot = resolve(__dirname, '..', '..', '..')
 const fixtureDir = resolve(
   repoRoot,
   'skills',
-  'retire-runway',
+  'plan',
   'fixtures',
   'csv'
 )
 
 // Data directories the repo guard tests point inside the repo and skill folder.
 const REPO_PROBE_DIR = 'rr-user-data-test'
-const skillProbeDir = join(repoRoot, 'skills', 'retire-runway', REPO_PROBE_DIR)
+const skillProbeDir = join(repoRoot, 'skills', 'plan', REPO_PROBE_DIR)
 
 function csvFixture(name: string): string {
   return readFileSync(resolve(fixtureDir, name), 'utf8')

@@ -20,7 +20,7 @@ open-source copy.
 UI (src/app, src/components)  ──►  stores (src/store, Zustand)
         │                                   │
         ▼                                   ▼
-services (src/services)  ──►  engine (src/engine)   ◄── skill CLIs (skills/retire-runway)
+services (src/services)  ──►  engine (src/engine)   ◄── skill CLIs (skills/plan)
         │                       ├─ plan/   transition planner   (FR-01..FR-12)
         │                       └─ *.ts    portfolio tools      (FR-13, FR-14)
         ▼
@@ -93,15 +93,22 @@ The tools reach saved data only through the `DataStore` contract in
 `RETIRE_RUNWAY_DATA_REPO`, `RETIRE_RUNWAY_DATA_PATH`,
 `RETIRE_RUNWAY_GITHUB_APP_ID` and `RETIRE_RUNWAY_GITHUB_APP_PRIVATE_KEY` all
 set it returns a `GitStore` over that repo
-folder (REQ-MCP-17); with none set, the folder `UserStore` (REQ-MCP-18); with
+folder (REQ-MCP-17); with none set, the folder `UserStore` (REQ-MCP-18), except
+on Vercel (`VERCEL` set), where a function's disk is erased and it is a
+field-level error naming the variables to set (REQ-MCP-103); with
 some set, a field-level error naming the missing ones. Both share the file
-formats, schemas and parse errors. `GitStore` calls only the contents API
-(`/repos/{owner}/{repo}/contents/<path>/...`) and reads only `status` and the
+formats, schemas and parse errors. `GitStore` calls the contents API
+(`/repos/{owner}/{repo}/contents/<path>/...`) and, once, the repo itself, and reads only `status` and the
 JSON body of a reply, any 2xx being success: a read decodes the base64 file
 (a file over 1 MB, returned with encoding `none`, is an error rather than
 empty), a listing entry needs only its `name` (a delete reads the sha when the
 listing has none), a listing at
-the API's 1,000-entry limit is an error rather than a silent truncation, and
+the API's 1,000-entry limit is read again through the Git Trees API, by the
+folder's sha from its parent's listing (REQ-MCP-97), and is an error rather
+than a silent truncation when that tree cannot be read in full (REQ-MCP-98),
+before its first save it reads the repo once and refuses to save into one
+GitHub reports as public, so retirement data never lands in a public repo
+(REQ-MCP-100, REQ-MCP-101), and
 each write or delete is one commit named `data: <tool> <file>` that sends the
 sha it read (REQ-MCP-19). On a `409`, or a `422` about the sha, it retries
 once with the same sha, which succeeds only when the branch moved and the
@@ -394,7 +401,7 @@ and interpolates a maturity on the real curve (`tipsRealYieldFor`), which
 `chooseInstrument` and the ladder proposal use per rung.
 `src/mcp/treasury-tool.ts` fetches both feeds (10-second timeout; the fetch
 is injected so tests run on committed fixtures in
-`skills/retire-runway/fixtures/treasury/`) and merges them into
+`skills/plan/fixtures/treasury/`) and merges them into
 `marketData`.
 
 ### 2.aj Moving (REQ-MCP-89)

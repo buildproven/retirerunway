@@ -737,10 +737,11 @@ to the target 10 years later), a rising path (20 points lower at retirement,
 10 points above the target 15 years later) and any saved path against the
 constant target, on the worse of long-run and forecast returns, and proposes
 the best path only when it beats the constant share by more than 1 point.
-With a path saved, plan_check measures drift against the path's share at the
+plan_check measures drift against `rules.targetEquityShare` when it is given.
+Only when it is not does it fall back to the saved path's share at the
 owner's age; with a safe ladder (REQ-MCP-76) also saved, that share is of the
 money outside the ladder (the portfolio less the ladder's cost today), as the
-projection applies it.
+projection applies it. With neither a share nor a path, plan_check refuses.
 
 **Balances from an aggregator (REQ-MCP-72).** `import_balances` reads a
 net-worth list pasted from Empower or another aggregator (one account per
@@ -897,10 +898,10 @@ bracket alternative (extra July 2036 and February 2040 TIPS), and
 January auction" instead of naming a TIPS that does not exist.
 
 **Skills over MCP (REQ-MCP-90).** Both entries (stdio and the hosted route)
-also serve the plugin's own `skills/retire-runway/SKILL.md` through the MCP
+also serve the plugin's own `skills/plan/SKILL.md` through the MCP
 Skills extension (`io.modelcontextprotocol/skills`, public beta), read from
 that file at start so there is one source of truth. Clients list it as
-`retire-runway:retire-runway` without installing the plugin. Only `SKILL.md`
+`retire-runway:plan` without installing the plugin. Only `SKILL.md`
 is served. If the file cannot be read the tools still serve and the error is
 logged.
 
@@ -938,6 +939,52 @@ does; a markdown table per group; counts by source; the decisions, confirmed
 figures and scenarios notes sections; and when the profile was saved and the
 snapshot's date. With no profile it returns no settings and names
 `setup_guide`. It computes no financial figure and changes nothing.
+
+**Large snapshot folders (REQ-MCP-97, REQ-MCP-98, BUI-2422).** The GitHub
+contents API lists at most 1,000 entries of a folder. When the repo store's
+listing of a folder reaches 1,000 entries, it lists the folder again through
+the Git Trees API, by the folder's tree sha taken from its parent's listing, so
+`list_snapshots`, the newest snapshot and `delete_user_data` see every snapshot
+(REQ-MCP-97). When that tree cannot be read in full (GitHub marks it truncated,
+the request fails, or the reply has no list), the store returns the field-level
+error that the list may be incomplete and never a shortened list (REQ-MCP-98).
+The store reads the listed snapshot files at most 10 at a time, so a large
+folder stays under GitHub's limit of 100 concurrent requests, and stops starting
+reads after the first failure (REQ-MCP-99).
+
+**Public data repo refused (REQ-MCP-100, REQ-MCP-101, BUI-2423).** Before it
+saves a file, the repo store reads the repo once (`GET /repos/{owner}/{repo}`).
+When GitHub reports `private: false`, the save fails with a field-level error
+that names the repo and says to make it private or to point
+`RETIRE_RUNWAY_DATA_REPO` at a private repo, and nothing is written. Reads and
+deletes are not checked: they put no data in the repo, and `delete_user_data`
+must still clear data out of a repo that was made public (REQ-MCP-100). A
+private repo is read once per store and the answer is kept, also for saves
+started together; a public answer is not kept, so the next save works once the
+owner makes the repo private. Any status other than 2xx or 404 on that read
+stops the save with the status and repo path; a network failure does the same
+and never shows the token. A 404 (the token cannot see the repo) and a reply
+with no boolean `private` field are not read as public: the write then reports
+a missing repo itself (REQ-MCP-101).
+
+**Rate limit on the hosted endpoint (REQ-MCP-102, BUI-2425).** `/api/mcp`
+(GET, POST and DELETE) counts requests per client address with the `api` tier
+(100 requests per minute, sliding window, one budget for all three methods).
+The count runs before the token check, so a flood of bad tokens cannot cost one
+JWKS-backed verify per request. A request over the limit gets `429` with
+`Retry-After` and runs neither the token check nor a tool; a request within the
+limit gets the same answer as before, plus the `X-RateLimit-*` headers. The
+counts are in memory, per server instance, as for the other API routes.
+
+**Hosted entry never uses the local folder (REQ-MCP-103, BUI-2424).** On
+Vercel (the `VERCEL` variable is set) a function has no disk that outlives its
+request. When none of the four `RETIRE_RUNWAY_DATA_*` and `RETIRE_RUNWAY_GITHUB_APP_*`
+variables is set there, `openDataStore` throws a field-level error on
+`RETIRE_RUNWAY_DATA_REPO` that names all four variables and says nothing was
+read or saved, and never opens the folder store, so saved data is not lost
+without notice. Off Vercel the folder store stays the default, and on Vercel
+with all four variables set the repo store opens as before. The error for some
+variables set and some missing no longer offers the local folder on Vercel.
 
 **Setup in the briefing (REQ-MCP-96).** `get_briefing` returns `setup`
 (complete, done, of, and the current step's number, title and needs) right
@@ -1022,7 +1069,7 @@ marketplace `buildproven/claude-plugins` lists by its GitHub source:
 (REQ-PLUGIN-1). `.mcp.json` declares one server `retire-runway` of type
 `http` at the production endpoint `https://retire-runway.vercel.app/api/mcp`;
 chat ignores a local command server, so none is declared (REQ-PLUGIN-2). The
-skill (`skills/retire-runway/SKILL.md`) names the hosted tools, says the data
+skill (`skills/plan/SKILL.md`) names the hosted tools, says the data
 comes from the owner's saved profile and snapshots, and has no local path or
 install step (REQ-PLUGIN-3); it calls `get_profile` and `list_snapshots`
 first and requires every number in a reply to name the tool result it came

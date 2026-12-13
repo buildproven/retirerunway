@@ -93,7 +93,7 @@ import {
 import {
   contentHashId,
   stamp,
-} from '../../skills/retire-runway/scripts/provenance'
+} from '../../skills/plan/scripts/provenance'
 import { jsonResult } from './result'
 import { openDataStore } from './git-store'
 import { UserStoreError, snapshotPortfolio } from './user-store'

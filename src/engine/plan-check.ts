@@ -190,8 +190,12 @@ function percent(share: number): string {
 }
 
 function validateRules(rules: PlanRules): void {
-  const share = rules.targetEquityShare
-  if (!Number.isFinite(share) || share < 0 || share > 1)
+  // Absent is allowed here: checkPlan then falls back to the saved glide path.
+  const share = rules.targetEquityShare as number | undefined
+  if (
+    share !== undefined &&
+    (!Number.isFinite(share) || share < 0 || share > 1)
+  )
     throw new PlanCheckError(
       'planRules.targetEquityShare',
       'must be from 0 to 1'
@@ -424,24 +428,32 @@ export function checkPlan(
   if (totalValue <= 0)
     throw new PlanCheckError('portfolio', 'has no value to measure')
 
-  // REQ-MCP-71: with a glide path saved, the target is its share at your age.
-  // The projection applies a glide share to the money outside a saved safe
-  // ladder (REQ-MCP-76), so it is measured here as that share of the rest.
-  const share = glideShareAt(
-    profile.glidePath,
-    profile.currentAge,
-    rules.targetEquityShare
-  )
-  const ladderToday =
-    profile.glidePath !== undefined &&
-    profile.glidePath.length > 0 &&
-    profile.safeLadder !== undefined
-      ? ladderCost(profile.safeLadder, profile.currentAge)
-      : 0
-  const target =
-    ladderToday > 0
-      ? (share * Math.max(0, totalValue - ladderToday)) / totalValue
-      : share
+  // REQ-MCP-71: rules.targetEquityShare, when given, is the target as is.
+  // Only without it does the target come from the saved glide path: its share
+  // at your age, applied (as the projection does) to the money outside a saved
+  // safe ladder (REQ-MCP-76), so it is measured as that share of the rest.
+  const givenShare = rules.targetEquityShare as number | undefined
+  const hasGlide =
+    profile.glidePath !== undefined && profile.glidePath.length > 0
+  let target: number
+  if (givenShare !== undefined) {
+    target = givenShare
+  } else if (hasGlide) {
+    const share = glideShareAt(profile.glidePath, profile.currentAge, 0)
+    const ladderToday =
+      profile.safeLadder !== undefined
+        ? ladderCost(profile.safeLadder, profile.currentAge)
+        : 0
+    target =
+      ladderToday > 0
+        ? (share * Math.max(0, totalValue - ladderToday)) / totalValue
+        : share
+  } else {
+    throw new PlanCheckError(
+      'planRules.targetEquityShare',
+      'is required when no glidePath is saved'
+    )
+  }
   const equityShare = equityValue / totalValue
   const drift = equityShare - target
   const excessEquity = equityValue - target * totalValue

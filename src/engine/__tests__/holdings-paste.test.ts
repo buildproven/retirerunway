@@ -13,7 +13,7 @@ const text = readFileSync(
     '..',
     '..',
     'skills',
-    'retire-runway',
+    'plan',
     'fixtures',
     'csv',
     'holdings-summary.md'

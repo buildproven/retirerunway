@@ -1,7 +1,7 @@
 // MCP Skills extension (public beta): the server serves the same SKILL.md the
-// plugin ships, so a client sees `retire-runway:retire-runway` without
+// plugin ships, so a client sees `retire-runway:plan` without
 // installing the plugin. One source of truth: the file is read from
-// skills/retire-runway/SKILL.md, never copied. Only SKILL.md is served; the
+// skills/plan/SKILL.md, never copied. Only SKILL.md is served; the
 // skill refers to no supporting files.
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -12,10 +12,10 @@ import {
 import type { SkillCatalog } from '@modelcontextprotocol/server/ext/skills'
 import type { McpServer } from '@modelcontextprotocol/server'
 
-export const SKILL_NAME = 'retire-runway'
+export const SKILL_NAME = 'plan'
 
 /** Path of the plugin's skill file, relative to the repo root (the cwd of every entry). */
-export const SKILL_FILE = 'skills/retire-runway/SKILL.md'
+export const SKILL_FILE = 'skills/plan/SKILL.md'
 
 let catalog: Promise<SkillCatalog> | undefined
 

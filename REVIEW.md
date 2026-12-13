@@ -74,5 +74,5 @@ Report at most five Nits per review.
 
 - Anything CI already enforces: lint, formatting, type errors
 - `package-lock.json`, generated `docs/TRACEABILITY.md`, and
-  `skills/retire-runway/fixtures/`
+  `skills/plan/fixtures/`
 - Test-only code that intentionally breaks production rules to test a guard

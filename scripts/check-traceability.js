@@ -25,10 +25,10 @@ const GOVERNED_SOURCE_ROOTS = [
   'src/store',
   'src/hooks',
   'src/app/api',
-  'skills/retire-runway/scripts',
+  'skills/plan/scripts',
 ]
 const TEST_PATTERN = /\.(test|spec)\.(ts|tsx|js)$/
-const TEST_ROOTS = ['src', 'scripts', 'skills/retire-runway/scripts', 'tests']
+const TEST_ROOTS = ['src', 'scripts', 'skills/plan/scripts', 'tests']
 const ID_PATTERN = /^(FR|NFR|DEF)-\d{2}$/
 
 function walk(root, base) {

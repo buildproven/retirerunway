@@ -48,7 +48,7 @@ const fixtureDir = resolve(
   '..',
   '..',
   'skills',
-  'retire-runway',
+  'plan',
   'fixtures',
   'csv'
 )
@@ -633,7 +633,10 @@ describe('REQ-MCP-17: the git store writes the repo folder with one commit per w
     await store.listSnapshots()
     await store.deleteAll()
     expect(github.urls.length).toBeGreaterThan(0)
-    for (const url of github.urls) {
+    // The one other request is the public-repo check (REQ-MCP-100), made once.
+    const repoUrl = `https://api.github.com/repos/${REPO}`
+    expect(github.urls.filter(url => url === repoUrl)).toHaveLength(1)
+    for (const url of github.urls.filter(url => url !== repoUrl)) {
       expect(url).toMatch(
         /^https:\/\/api\.github\.com\/repos\/example-owner\/finance-data\/contents\/retire-runway(\/|$)/
       )

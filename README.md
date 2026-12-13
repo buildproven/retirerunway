@@ -30,7 +30,7 @@ cd retirerunway
 npm ci
 claude mcp add --transport stdio --scope user retire-runway \
   -- npm --prefix "$PWD" run --silent mcp
-mkdir -p ~/.claude/skills && cp -R skills/retire-runway ~/.claude/skills/
+mkdir -p ~/.claude/skills && cp -R skills/plan ~/.claude/skills/
 ```
 
 Keep `--silent`: without it npm writes a banner to stdout, which carries the
@@ -58,7 +58,7 @@ repo you choose.
    `RETIRE_RUNWAY_GITHUB_APP_ID` with `RETIRE_RUNWAY_GITHUB_APP_PRIVATE_KEY`.
 4. In claude.ai, add a custom connector under Connectors at
    `https://<your-host>/api/mcp`, sign in with your GitHub account, and upload
-   `skills/retire-runway` as a skill.
+   `skills/plan` as a skill.
 
 `docs/DESIGN.md` and `docs/REQUIREMENTS.md` describe the sign-in and the data
 store in full. If you publish your copy as a plugin, change the URL in

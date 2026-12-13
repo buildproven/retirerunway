@@ -408,7 +408,7 @@ describe('a Fidelity positions file with brokered CDs (REQ-MCP-63)', () => {
   const csv = readFileSync(
     join(
       __dirname,
-      '../../../skills/retire-runway/fixtures/csv/fidelity-cds.csv'
+      '../../../skills/plan/fixtures/csv/fidelity-cds.csv'
     ),
     'utf8'
   )

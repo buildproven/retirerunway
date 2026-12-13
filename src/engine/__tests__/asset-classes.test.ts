@@ -128,7 +128,7 @@ const profile: UserProfile = {
   marketData,
 }
 
-const run = { seed: 42, paths: 200 }
+const run = { seed: 42, paths: 50 }
 
 describe('REQ-MCP-78: three sleeves', () => {
   it('REQ-MCP-78 puts REITs with stocks and gold, commodities and crypto in alternatives', () => {

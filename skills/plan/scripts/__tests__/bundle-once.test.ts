@@ -12,7 +12,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '..', '..', '..', '..')
 const bundleScript = resolve(
   repoRoot,
-  'skills/retire-runway/scripts/bundle.mjs'
+  'skills/plan/scripts/bundle.mjs'
 )
 
 describe('skill bundle is built once per vitest run (BUI-1452)', () => {

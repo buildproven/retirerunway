@@ -1,5 +1,5 @@
 ---
-name: retire-runway
+name: plan
 description: Deterministic retirement analysis through the RetireRunway MCP tools — builds and stress-tests a retirement plan, runs a seeded Monte Carlo, imports a brokerage positions CSV, and returns portfolio risk, Roth conversion and Rule-of-55 tax strategy, and a holding-level trade plan, each stamped with reproducible provenance. Uses the owner's saved profile and position snapshots. Use when the user wants retirement projections, early-retirement tax strategy, or a specific sell/buy plan with rationale. Triggers include "retirement plan", "Monte Carlo my portfolio", "Roth conversion schedule", "can I retire at 55/62", "Rule of 55", "generate a trade plan", "am I on track to retire".
 ---
 

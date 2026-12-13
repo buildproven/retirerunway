@@ -264,7 +264,7 @@ describe('hosted MCP route and subscriptions/listen (FR-23, BUI-1944)', () => {
     // The plan profile, plus the plugin's skill (Skills extension, REQ-MCP-90).
     expect(resources.map(resource => resource.uri).sort()).toEqual([
       'plan://profile',
-      'skill://retire-runway/SKILL.md',
+      'skill://plan/SKILL.md',
     ])
     expect(
       (capabilities as { extensions?: Record<string, unknown> }).extensions?.[

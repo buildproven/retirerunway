@@ -177,7 +177,7 @@ describe('BUI-1912 plan balances from a saved snapshot', () => {
       readFileSync(
         path.resolve(
           __dirname,
-          '../../../../skills/retire-runway/fixtures/sample-portfolio.json'
+          '../../../../skills/plan/fixtures/sample-portfolio.json'
         ),
         'utf8'
       )

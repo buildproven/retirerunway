@@ -43,7 +43,7 @@ describe('marketing claims', () => {
   })
 
   it('does not claim that an absent narration validator enforces citations', () => {
-    const skill = source('skills/retire-runway/SKILL.md')
+    const skill = source('skills/plan/SKILL.md')
 
     expect(skill).toContain('does not ship an automated narration validator')
     expect(skill).not.toContain('validate-narration.ts')

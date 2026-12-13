@@ -18,7 +18,7 @@ import {
 } from '../engine/plan'
 import type { PlanAnalysisOptions, Scenario } from '../engine/plan'
 import { runPlanMonteCarlo } from '../engine/plan/monte-carlo'
-import { stamp } from '../../skills/retire-runway/scripts/provenance'
+import { stamp } from '../../skills/plan/scripts/provenance'
 import {
   analyzePlanInput,
   buildPlanInput,

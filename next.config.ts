@@ -22,7 +22,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // The MCP route serves the plugin's SKILL.md at runtime (Skills extension).
   outputFileTracingIncludes: {
-    '/api/mcp': ['./skills/retire-runway/SKILL.md'],
+    '/api/mcp': ['./skills/plan/SKILL.md'],
   },
   images: {
     formats: ['image/avif', 'image/webp'],
