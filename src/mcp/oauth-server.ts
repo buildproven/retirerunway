@@ -36,6 +36,10 @@ import {
 import { MCP_PATH, readIssuer, type Checked } from './http-auth'
 
 export const OWNER_LOGIN_ENV = 'OWNER_GITHUB_LOGIN'
+// Optional. The owner's numeric GitHub user ID. A login can be renamed and
+// then claimed by someone else; the ID never changes hands. When set, sign-in
+// needs the ID to match as well as the login (BUI-2540).
+export const OWNER_ID_ENV = 'OWNER_GITHUB_ID'
 export const GITHUB_CLIENT_ID_ENV = 'RETIRE_RUNWAY_GITHUB_OAUTH_CLIENT_ID'
 export const GITHUB_CLIENT_SECRET_ENV =
   'RETIRE_RUNWAY_GITHUB_OAUTH_CLIENT_SECRET'
@@ -78,6 +82,26 @@ const CHALLENGE_PATTERN = /^[A-Za-z0-9_-]{43}$/
 const VERIFIER_PATTERN = /^[A-Za-z0-9\-._~]{43,128}$/
 
 type Env = Readonly<Record<string, string | undefined>>
+
+/** What GitHub's `GET /user` says about the signed-in account. */
+interface GithubProfile {
+  readonly login: string
+  /** The numeric user ID; absent when GitHub sent none. */
+  readonly id: number | undefined
+}
+
+/**
+ * The configured owner ID: a number, `undefined` when not configured, or
+ * `'invalid'` when set to anything but a positive safe integer (the check then
+ * fails closed rather than falling back to the login alone).
+ */
+function readOwnerId(env: Env): number | undefined | 'invalid' {
+  const raw = env[OWNER_ID_ENV]?.trim()
+  if (raw === undefined || raw === '') return undefined
+  if (!/^[1-9][0-9]*$/.test(raw)) return 'invalid'
+  const id = Number(raw)
+  return Number.isSafeInteger(id) ? id : 'invalid'
+}
 
 /**
  * Records spent codes and refresh tokens and revoked token families, shared
@@ -957,7 +981,7 @@ function buildOAuthServer(
       string
     >,
     code: string
-  ): Promise<string | undefined> {
+  ): Promise<GithubProfile | undefined> {
     const exchange = await deps.fetch(GITHUB_TOKEN_URL, {
       method: 'POST',
       headers: {
@@ -988,10 +1012,13 @@ function buildOAuthServer(
     if (!user.ok) return undefined
     const profile: unknown = await user.json()
     const login = isRecord(profile) ? profile.login : undefined
-    return typeof login === 'string' && login !== '' ? login : undefined
+    if (typeof login !== 'string' || login === '') return undefined
+    const id = isRecord(profile) ? profile.id : undefined
+    return { login, id: typeof id === 'number' ? id : undefined }
   }
 
-  // REQ-MCP-30: finishes sign-in. Only the owner's GitHub login gets a code.
+  // REQ-MCP-30: finishes sign-in. Only the owner's GitHub login (and numeric
+  // ID, when OWNER_GITHUB_ID is set) gets a code.
   async function githubCallback(request: Request): Promise<Response> {
     const ctx = await readContext(deps.env)
     if (!ctx.ok) return ctx.response
@@ -1025,17 +1052,28 @@ function buildOAuthServer(
       return refuse(400, 'GitHub did not complete the sign-in.')
     }
 
-    let login: string | undefined
-    try {
-      login = await githubLogin(ctx.value, settings.value, code)
-    } catch {
-      login = undefined
+    const ownerId = readOwnerId(deps.env)
+    if (ownerId === 'invalid') {
+      return refuse(
+        500,
+        `${OWNER_ID_ENV} must be the owner's numeric GitHub user ID.`
+      )
     }
-    if (login === undefined) {
+
+    let profile: GithubProfile | undefined
+    try {
+      profile = await githubLogin(ctx.value, settings.value, code)
+    } catch {
+      profile = undefined
+    }
+    if (profile === undefined) {
       return refuse(502, 'GitHub could not confirm who you are. Try again.')
     }
     const owner = settings.value[OWNER_LOGIN_ENV]
-    if (login.toLowerCase() !== owner.toLowerCase()) {
+    if (
+      profile.login.toLowerCase() !== owner.toLowerCase() ||
+      (ownerId !== undefined && profile.id !== ownerId)
+    ) {
       return refuse(
         403,
         'This server serves only its owner. Sign in with the owner GitHub account.'

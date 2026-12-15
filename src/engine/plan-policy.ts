@@ -4,6 +4,7 @@
 // sales the proposed share needs, and checks the owner's current rules
 // against all of it. Pure and deterministic: same inputs and seed, same
 // proposal. Nothing is saved; the owner approves each change.
+import { withoutStockTarget } from './equity-target'
 import { tipsRealYieldFor } from './treasury-yields'
 import { calculatePortfolioValue } from './portfolio-math'
 import { checkPlan } from './plan-check'
@@ -646,7 +647,12 @@ export function proposePlanPolicy(
 
   // 1. Stock share: run the plan at each candidate, long-run and forecast,
   // with no ladder (the safe-ladder test below adds one).
-  const bare: UserProfile = { ...profile, safeLadder: undefined }
+  // REQ-MCP-104: each candidate share is tested as itself, so the saved
+  // target (and any glide path) must not override it.
+  const bare: UserProfile = withoutStockTarget({
+    ...profile,
+    safeLadder: undefined,
+  })
   const forecastProfile: UserProfile = {
     ...bare,
     marketAssumptions: { ...profile.marketAssumptions, preset: 'forecast' },
@@ -814,9 +820,12 @@ export function proposePlanPolicy(
       points: [...profile.glidePath],
     })
   const constantTest = withEquityShare(portfolio, targetShare)
-  const noGlide: UserProfile = { ...profile, glidePath: undefined }
+  const noGlide: UserProfile = withoutStockTarget(profile)
   const scoreGlide = (points: GlidePoint[]) => {
-    const withPath: UserProfile = { ...profile, glidePath: points }
+    const withPath: UserProfile = {
+      ...withoutStockTarget(profile),
+      glidePath: points,
+    }
     const longRun = projectRetirement(portfolio, withPath, run).monteCarlo
       .successRate
     const forecast = projectRetirement(

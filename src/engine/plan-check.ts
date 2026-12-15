@@ -7,6 +7,7 @@ import { tipsRealYieldFor } from './treasury-yields'
 import { CdLadderError, planCdLadder, type CdLadderPlan } from './cd-ladder'
 import { baseExpensesAt, isLiquidAccount } from './portfolio-math'
 import { glideShareAt } from './retirement-projection'
+import { wholeShareFor } from './equity-target'
 import { ladderCost, rungCost, tipsGapYears } from './safe-ladder'
 import type {
   Account,
@@ -444,10 +445,7 @@ export function checkPlan(
       profile.safeLadder !== undefined
         ? ladderCost(profile.safeLadder, profile.currentAge)
         : 0
-    target =
-      ladderToday > 0
-        ? (share * Math.max(0, totalValue - ladderToday)) / totalValue
-        : share
+    target = wholeShareFor(share, totalValue, totalValue - ladderToday)
   } else {
     throw new PlanCheckError(
       'planRules.targetEquityShare',

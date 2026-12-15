@@ -786,6 +786,8 @@ export const compareScenariosInput = z.strictObject({
           .array(z.enum(PROFILE_KEYS))
           .max(PROFILE_KEYS.length)
           .optional(),
+        // REQ-MCP-104: whole-portfolio stock share, exact.
+        stockShare: z.number().min(0).max(1).optional(),
       })
     )
     .min(1)

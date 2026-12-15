@@ -50,7 +50,9 @@ repo you choose.
    access to a private data repo.
 3. Set the environment variables: `RETIRE_RUNWAY_GITHUB_OAUTH_CLIENT_ID`,
    `RETIRE_RUNWAY_GITHUB_OAUTH_CLIENT_SECRET`, `OWNER_GITHUB_LOGIN` and
-   `RETIRE_RUNWAY_OWNER_SUBJECT` (your GitHub login),
+   `RETIRE_RUNWAY_OWNER_SUBJECT` (your GitHub login; optionally also
+   `OWNER_GITHUB_ID`, your numeric GitHub user ID, so a renamed login cannot
+   be claimed by someone else),
    `RETIRE_RUNWAY_OAUTH_ISSUER` (`https://<your-host>`),
    `RETIRE_RUNWAY_OAUTH_JWKS_URL` (`https://<your-host>/oauth/jwks`),
    `RETIRE_RUNWAY_OAUTH_SIGNING_KEY` (a private ES256 JWK),

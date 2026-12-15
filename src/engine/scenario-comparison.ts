@@ -19,6 +19,12 @@ export interface ScenarioInput {
   readonly changes: Partial<UserProfile>
   /** Top-level baseline fields to drop, such as homeSale or spendingPhases. */
   readonly remove?: readonly (keyof UserProfile)[]
+  /**
+   * REQ-MCP-104: the share of the whole portfolio in stocks, 0-1, set as
+   * planRules.targetEquityShare (other plan rules kept), so 50% means 50%
+   * of everything, safe ladder included.
+   */
+  readonly stockShare?: number
 }
 
 export interface ScenarioResult {
@@ -56,6 +62,10 @@ export function applyScenario(
 ): UserProfile {
   const merged: Record<string, unknown> = { ...base, ...scenario.changes }
   for (const key of scenario.remove ?? []) delete merged[key]
+  if (scenario.stockShare !== undefined) {
+    const rules = merged.planRules as UserProfile['planRules']
+    merged.planRules = { ...rules, targetEquityShare: scenario.stockShare }
+  }
   return merged as unknown as UserProfile
 }
 

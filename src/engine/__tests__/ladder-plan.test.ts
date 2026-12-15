@@ -330,4 +330,49 @@ describe('generateLadderPlan', () => {
     expect(result.rungs[1].year).toBe(2028)
     expect(result.rungs[2].year).toBe(2029)
   })
+
+  it('numbers rung years from the as-of year whatever the timezone', () => {
+    const originalTz = process.env.TZ
+    process.env.TZ = 'America/Chicago'
+    try {
+      const portfolio = makePortfolio([
+        makeAccount({ cashBalance: 200000, holdings: [], cds: [] }),
+      ])
+      portfolio.asOfDate = '2026-01-01'
+      const result = generateLadderPlan(
+        portfolio,
+        makeProfile({ annualExpenses: 50000 }),
+        { yearsOfCoverage: 3 }
+      )
+      expect(result.rungs.map(r => r.year)).toEqual([2027, 2028, 2029])
+    } finally {
+      if (originalTz === undefined) delete process.env.TZ
+      else process.env.TZ = originalTz
+    }
+  })
+
+  it('places a CD maturing on 1 January in its own year in any timezone', () => {
+    const originalTz = process.env.TZ
+    process.env.TZ = 'America/Chicago'
+    try {
+      const portfolio = makePortfolio([
+        makeAccount({
+          cashBalance: 0,
+          holdings: [],
+          cds: [makeCD({ maturityDate: '2028-01-01', principal: 50000 })],
+        }),
+      ])
+      portfolio.asOfDate = '2026-01-01'
+      const result = generateLadderPlan(
+        portfolio,
+        makeProfile({ annualExpenses: 50000 }),
+        { yearsOfCoverage: 3 }
+      )
+      const cdRungs = result.rungs.filter(r => r.source === 'cd')
+      expect(cdRungs.map(r => r.year)).toEqual([2028])
+    } finally {
+      if (originalTz === undefined) delete process.env.TZ
+      else process.env.TZ = originalTz
+    }
+  })
 })

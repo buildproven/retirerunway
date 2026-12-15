@@ -34,6 +34,7 @@ import {
 } from './market-assumptions'
 import { ALT_DEFAULTS, sleeveForecast, sleeveShares } from './asset-classes'
 import { safeLadderIncomeAt, withoutLadderCost } from './safe-ladder'
+import { projectionGlidePath } from './equity-target'
 import {
   EARLIEST_SURVIVOR_AGE,
   FULL_RETIREMENT_AGE,
@@ -1718,6 +1719,12 @@ export function projectRetirement(
   })
   const totalValue = calculatePortfolioValue(portfolio)
   const equity = calculateEquityFraction(portfolio, totalValue)
+  // REQ-MCP-104: planRules.targetEquityShare is a share of the whole portfolio.
+  const glidePath = projectionGlidePath(
+    profile,
+    calculatePortfolioValue(fullPortfolio),
+    totalValue
+  )
   const M = MONTE_CARLO_DEFAULTS
   // REQ-MCP-78: alternatives (gold, commodities, crypto) are their own sleeve.
   const altShare = sleeveShares(portfolio).alt
@@ -1745,7 +1752,7 @@ export function projectRetirement(
       const age = profile.currentAge + i + 1
       const means = sleeveMeansAt(i)
       inflation *= 1 + means.inflation
-      const share = glideShareAt(profile.glidePath, age, equity)
+      const share = glideShareAt(glidePath, age, equity)
       const expectedReturn = sleeveReturn(
         share,
         means.equity,
@@ -1789,7 +1796,7 @@ export function projectRetirement(
           ? means.alt + ALT_DEFAULTS.stdDev * boxMullerNormal(rand)
           : 0
       inflation *= 1 + Math.max(drawnInflation, 0)
-      const share = glideShareAt(profile.glidePath, age, equity)
+      const share = glideShareAt(glidePath, age, equity)
       const portfolioReturn = sleeveReturn(
         share,
         equityReturn,
@@ -1930,9 +1937,13 @@ export function projectSequence(
     employerPlan457: start.employerPlan457,
     agiByAge: new Map<number, number>(),
   }
-  const equity = calculateEquityFraction(
-    portfolio,
-    calculatePortfolioValue(portfolio)
+  const restValue = calculatePortfolioValue(portfolio)
+  const equity = calculateEquityFraction(portfolio, restValue)
+  // REQ-MCP-104: the same one stock-share setting as projectRetirement.
+  const glidePath = projectionGlidePath(
+    profile,
+    calculatePortfolioValue(fullPortfolio),
+    restValue
   )
   const altShare = sleeveShares(portfolio).alt
   const sleeveMeansAt = sleeveMeansFor(portfolio, profile)
@@ -1946,7 +1957,7 @@ export function projectSequence(
     const stocks = market?.stocks ?? means.equity
     const bonds = market?.bonds ?? means.bond
     inflation *= 1 + (market?.inflation ?? means.inflation)
-    const share = glideShareAt(profile.glidePath, age, equity)
+    const share = glideShareAt(glidePath, age, equity)
     // REQ-MCP-78: no history for alternatives here; they earn their mean.
     const alt = Math.min(altShare, Math.max(0, 1 - share))
     const flow = stepYear(
@@ -2109,6 +2120,16 @@ export function projectionWarnings(
       `market assumptions: stocks ${pct(market.nearTerm.equity)}, bonds ${pct(market.nearTerm.bond)} and inflation ${pct(market.nearTerm.inflation)} a year for the first ${market.years} years (${market.source}), then the long-run ${pct(market.longRun.equity)}, ${pct(market.longRun.bond)} and ${pct(market.longRun.inflation)}`
     )
   }
+  // REQ-MCP-104: one stock-share setting; a saved glide path is not used.
+  const target = profile.planRules?.targetEquityShare
+  if (
+    target !== undefined &&
+    profile.glidePath !== undefined &&
+    profile.glidePath.length > 0
+  )
+    warnings.push(
+      `stocks: ${(target * 100).toFixed(1)}% of the whole portfolio (planRules.targetEquityShare), the one stock-share setting every tool uses; the saved glidePath is not used while it is set (remove glidePath with update_profile to tidy up)`
+    )
   // REQ-MCP-92: without a cost basis the sale gain is assumed excluded.
   const homeSale =
     profile.homeSale === undefined

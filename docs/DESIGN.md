@@ -183,7 +183,10 @@ whose nonce is not in the browser's cookie, so a sign-in link started in
 another browser cannot deliver the owner's code to an attacker's client. The
 callback exchanges the GitHub code, reads `GET /user`, and issues a 60-second
 code only when `login` equals `OWNER_GITHUB_LOGIN` without regard to case (the
-subject is the configured spelling); a GitHub failure is `502`, another login
+subject is the configured spelling) and, when `OWNER_GITHUB_ID` is set, the
+numeric `id` equals it too, because a renamed login can change hands while the
+ID never does (a set ID that is not a positive integer answers `500`, never a
+login-only match); a GitHub failure is `502`, another login
 `403`, neither with a code. The token endpoint accepts only
 `application/x-www-form-urlencoded` and no repeated parameter. A code is spent
 before its PKCE verifier is checked, so a stolen code allows one guess. A
@@ -225,17 +228,24 @@ half-written bundle. Use
 `npm run --silent mcp` from an MCP client, because npm writes its script banner
 to stdout.
 
-`npm run mcpb` runs `src/mcp/pack.mjs` (REQ-AGENT-2). It checks that
-`manifest.json` has the `package.json` version and passes `mcpb validate`,
-bundles `src/mcp/main.ts` with every dependency inlined (esbuild, target
-node22, a `createRequire` banner for inlined CommonJS) into a temporary
-staging directory as `server/index.mjs`, adds the manifest and a minimal
-`package.json` named `retire-runway`, and runs `mcpb pack`. That
-`package.json` makes the user store treat the installed extension as the
-package root, so a data directory inside it is refused. It also writes the
-skill ZIP (`retire-runway/SKILL.md`, fixed timestamp). `@anthropic-ai/mcpb`
-pins zod 3, which has a high advisory below 4.6.6; an npm override gives it
-the project's zod 4, and `mcpb validate` and `mcpb pack` pass with it.
+### 2.v Claude plugin (REQ-PLUGIN-1..4)
+
+The repo root is the RetireRunway Claude plugin (REQ-PLUGIN-1..4), not a
+desktop extension. The `.mcpb` desktop-extension build is removed (REQ-PLUGIN-4,
+which replaces REQ-AGENT-2, REQ-AGENT-3 and REQ-MCP-16), because chat loads
+only remote `http` servers. The plugin has three parts:
+
+- `.claude-plugin/plugin.json` names the plugin `retire-runway`; its version
+  moves with `package.json`. `claude plugin validate .` checks it.
+- `.mcp.json` declares one server `retire-runway` of type `http` at the
+  production endpoint `https://retire-runway.vercel.app/api/mcp`. It declares
+  no local command server.
+- `skills/plan/SKILL.md` is the skill. It names the hosted tools and has no
+  local path or install step.
+
+The private marketplace `buildproven/claude-plugins` lists the plugin by its
+GitHub source, so a merge to `main` that deploys the server also updates the
+plugin. The stdio server (`npm run mcp`) stays as the developer path.
 
 ### 2.x Plan rules: proposed by the engine, approved by the owner (REQ-MCP-64)
 

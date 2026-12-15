@@ -349,8 +349,9 @@ sign-in, the token endpoint (`POST /oauth/token`, form-urlencoded) trades the
 code and a matching PKCE verifier for a JWT access token (audience
 `<origin>/api/mcp`, subject `OWNER_GITHUB_LOGIN`, one hour) that the resource
 server accepts, and a rotating refresh token (REQ-MCP-29). When another GitHub
-login signs in, the server shows an error page and issues no code
-(REQ-MCP-30). A refresh token that was already used or has expired gets
+login signs in, or the owner's login with another numeric GitHub user ID
+when `OWNER_GITHUB_ID` is set, the server shows an error page and issues no
+code (REQ-MCP-30, BUI-2540). A refresh token that was already used or has expired gets
 `invalid_grant` (REQ-MCP-31), and so does a PKCE verifier that does not match
 (REQ-MCP-32). It needs `RETIRE_RUNWAY_OAUTH_SIGNING_KEY` (a private ES256
 JWK), `RETIRE_RUNWAY_GITHUB_OAUTH_CLIENT_ID` and
@@ -985,6 +986,17 @@ read or saved, and never opens the folder store, so saved data is not lost
 without notice. Off Vercel the folder store stays the default, and on Vercel
 with all four variables set the repo store opens as before. The error for some
 variables set and some missing no longer offers the local folder on Vercel.
+
+**One stock-share setting (REQ-MCP-104).** `planRules.targetEquityShare` is
+the share of the whole portfolio in stocks and the one setting every tool
+reads. `plan_check` measures against it as is; `project_retirement`, and every
+tool built on it, reads it ahead of `glidePath` and, with a safe ladder saved,
+works out the share of the money outside the ladder that gives that overall
+share (capped at 100%). That inside share is internal and never shown.
+`compare_retirement_scenarios` takes a scenario `stockShare` (0-1) that sets
+it exactly. A saved `glidePath` is used only when no target is saved; the
+projection warns when both are saved. `propose_plan_rules` tests each
+candidate share without the saved target.
 
 **Setup in the briefing (REQ-MCP-96).** `get_briefing` returns `setup`
 (complete, done, of, and the current step's number, title and needs) right

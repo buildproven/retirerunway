@@ -42,11 +42,22 @@ interface CDSource {
   maturityYear: number
 }
 
+/**
+ * The calendar year of a date. Read from the date text: new Date('2026-01-01')
+ * is midnight UTC, so getFullYear() in a US timezone gives 2025 and a rung or
+ * CD would land a year early.
+ */
+function yearOf(date: string): number {
+  return /^\d{4}/.test(date)
+    ? Number(date.slice(0, 4))
+    : new Date(date).getFullYear()
+}
+
 function collectCDSources(portfolio: Portfolio): CDSource[] {
   const sources: CDSource[] = []
   for (const account of portfolio.accounts) {
     for (const cd of account.cds) {
-      const maturityYear = new Date(cd.maturityDate).getFullYear()
+      const maturityYear = yearOf(cd.maturityDate)
       sources.push({ cd, accountId: account.id, maturityYear })
     }
   }
@@ -105,7 +116,7 @@ export function generateLadderPlan(
   config?: Partial<LadderConfig>
 ): CashLadder {
   const cfg = { ...DEFAULT_CONFIG, ...config }
-  const startYear = new Date(portfolio.asOfDate).getFullYear()
+  const startYear = yearOf(portfolio.asOfDate)
   // REQ-CF-6: each rung year is sized with that year's spending in today's
   // dollars, so the mortgage payoff (and a spending phase or home sale) lowers
   // the rungs from the year it takes effect. Rung year i is the age

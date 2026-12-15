@@ -406,7 +406,8 @@
         "src/mcp/treasury-tool.ts",
         "src/engine/treasury-yields.ts",
         "src/engine/life-insurance-need.ts",
-        "src/mcp/plan-setup.ts"
+        "src/mcp/plan-setup.ts",
+        "src/engine/equity-target.ts"
       ],
       "tests": [
         "src/mcp/__tests__/server.test.ts",
@@ -482,7 +483,9 @@
         "src/engine/__tests__/home-sale-tax.test.ts",
         "src/engine/__tests__/life-insurance-need.test.ts",
         "src/mcp/__tests__/life-insurance-tool.test.ts",
-        "src/mcp/__tests__/plan-setup.test.ts"
+        "src/mcp/__tests__/plan-setup.test.ts",
+        "src/mcp/__tests__/design-plugin-doc.test.ts",
+        "src/engine/__tests__/equity-target.test.ts"
       ]
     },
     {
@@ -556,6 +559,7 @@
         "src/app/api/subscription/__tests__/route.test.ts",
         "src/mcp/__tests__/http-entry.test.ts",
         "src/mcp/__tests__/oauth-server.test.ts",
+        "src/mcp/__tests__/oauth-owner-id.test.ts",
         "src/mcp/__tests__/http-auth-issuer.test.ts"
       ]
     },

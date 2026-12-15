@@ -310,7 +310,9 @@ export interface UserProfile {
   /**
    * The owner's own portfolio rules, read by plan_check (REQ-MCP-47): target
    * stock share, drift band, cash buffer, sell schedule and accounts never to
-   * sell from. The projections ignore it.
+   * sell from. REQ-MCP-104: targetEquityShare (share of the whole
+   * portfolio) is the one stock-share setting: the projections read it too,
+   * ahead of glidePath, and work out the share outside a safe ladder.
    */
   /**
    * What the owner is aiming for (REQ-MCP-68): the success rates a retirement
@@ -320,8 +322,9 @@ export interface UserProfile {
   goals?: PlanGoals
   /**
    * Stock share by age (REQ-MCP-71): points joined by straight lines, held
-   * flat before the first and after the last. Absent: the snapshot's share
-   * every year.
+   * flat before the first and after the last, as a share of the money
+   * outside a safe ladder. Used only when planRules.targetEquityShare is not
+   * saved (REQ-MCP-104). Absent: the snapshot's share every year.
    */
   glidePath?: GlidePoint[]
   /** Which accounts pay spending first (REQ-MCP-70). Default taxableFirst. */

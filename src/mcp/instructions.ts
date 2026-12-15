@@ -37,9 +37,9 @@ Educational simulation, not investment, tax or legal advice. Tell the user to ch
  * lines (REQ-MCP-37). Update it with each release.
  */
 export const WHATS_NEW: readonly string[] = [
+  'One stock-share setting: planRules.targetEquityShare is the share of the whole portfolio, and plan_check, project_retirement and every tool built on it now read it the same way (with a TIPS ladder the engine works out the rest itself). compare_retirement_scenarios takes stockShare, so 50% vs 55% is exact. A saved glidePath is used only when no target is saved.',
   "Guided setup and a settings view: setup_guide walks a new owner through ten steps in the order that moves the result most (the briefing names the current step), and plan_settings shows every setting that steers the result with its value, whether you set it or it is the engine's default, how far it can move the result, and the decisions from your notes.",
   "TIPS buys quote today's yield for each maturity: plan_check now gives each ladder rung Treasury's current real yield for its own term (for example 2.81% for 2033), not the rung's saved 10-year rate.",
   "Home sale in today's dollars: project_retirement now grows the sale price, selling costs and the next home's cost with inflation to the sale year (the mortgage paid off stays a fixed debt), so the sale cash is no longer understated; save homeSale.costBasis and a gain over the $250,000/$500,000 exclusion is taxed that year and counts in MAGI.",
   'Life insurance need: life_insurance_need finds the smallest payout that keeps the plan at your goal if one spouse dies, for each death age.',
-  "Yields from the source: refresh_treasury_yields reads U.S. Treasury's own daily yield curves and saves the 10-year Treasury yield and the TIPS real yield for each maturity, so each TIPS ladder rung is priced at its own term instead of the 10-year rate. Call it before any market search.",
 ]

@@ -90,10 +90,7 @@ import {
   AnalyzeRequestSchema,
   TaxRequestSchema,
 } from '../lib/validation-schemas'
-import {
-  contentHashId,
-  stamp,
-} from '../../skills/plan/scripts/provenance'
+import { contentHashId, stamp } from '../../skills/plan/scripts/provenance'
 import { jsonResult } from './result'
 import { openDataStore } from './git-store'
 import { UserStoreError, snapshotPortfolio } from './user-store'
@@ -908,7 +905,7 @@ export function registerPortfolioTools(server: McpServer): void {
     {
       title: 'Compare retirement scenarios (v2)',
       description:
-        "Run project_retirement for the current plan (the saved profile, or profile) and up to four named what-ifs on the same portfolio and seed, side by side. Each scenario has a name, changes (profile fields that replace the current plan's; nested objects such as homeSale replace whole) and optional remove (top-level fields to drop, such as homeSale). Use it for questions like keep the house vs downsize vs side income, retire at 58 vs 60 vs 62, or with and without the ACA credit. Returns warnings for the current plan, each scenario's success rate, where failing paths run out, median balance at key ages, balance at retirement, first-year withdrawal rate, lifetime tax, ACA credit and Medicare IRMAA, and three charts (charts.successRates, charts.medianBalanceByAge, charts.poorMarketBalanceByAge). Every figure is in today's dollars, to the current plan's planningAge.",
+        "Run project_retirement for the current plan (the saved profile, or profile) and up to four named what-ifs on the same portfolio and seed, side by side. Each scenario has a name, changes (profile fields that replace the current plan's; nested objects such as homeSale replace whole) and optional remove (top-level fields to drop, such as homeSale). Pass stockShare (0-1) to test a share of the whole portfolio in stocks exactly: it sets planRules.targetEquityShare, the one stock-share setting plan_check and project_retirement both read (with a safe ladder the engine works out the share of the rest itself). Use it for questions like 50% vs 55% stocks, keep the house vs downsize vs side income, retire at 58 vs 60 vs 62, or with and without the ACA credit. Returns warnings for the current plan, each scenario's success rate, where failing paths run out, median balance at key ages, balance at retirement, first-year withdrawal rate, lifetime tax, ACA credit and Medicare IRMAA, and three charts (charts.successRates, charts.medianBalanceByAge, charts.poorMarketBalanceByAge). Every figure is in today's dollars, to the current plan's planningAge.",
       inputSchema: compareScenariosInput,
     },
     async args => {
@@ -925,6 +922,9 @@ export function registerPortfolioTools(server: McpServer): void {
         name: scenario.name,
         changes: scenario.changes as Partial<UserProfile>,
         remove: scenario.remove as (keyof UserProfile)[] | undefined,
+        ...(scenario.stockShare === undefined
+          ? {}
+          : { stockShare: scenario.stockShare }),
       }))
       const names = new Set<string>()
       for (const [index, scenario] of scenarios.entries()) {
