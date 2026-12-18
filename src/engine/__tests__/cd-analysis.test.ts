@@ -138,3 +138,46 @@ describe('analyzeAllCDs', () => {
     expect(analyzeAllCDs([], '2026-06-01')).toEqual([])
   })
 })
+
+describe('timezone independence', () => {
+  function inTimezone<T>(tz: string, run: () => T): T {
+    const originalTz = process.env.TZ
+    process.env.TZ = tz
+    try {
+      return run()
+    } finally {
+      if (originalTz === undefined) delete process.env.TZ
+      else process.env.TZ = originalTz
+    }
+  }
+
+  it('counts months to a CD maturing on the 1st the same in every timezone', () => {
+    // 2026-12-15 to 2027-02-01 is 2 calendar months. In a US timezone the 1st
+    // reads as the last day of the month before, which gave 1 and a "hold".
+    const cd = makeCD({
+      purchaseDate: '2026-02-01',
+      maturityDate: '2027-02-01',
+      earlyWithdrawalPenaltyMonths: 1,
+    })
+    for (const tz of ['UTC', 'America/Chicago', 'Pacific/Auckland']) {
+      const result = inTimezone(tz, () => analyzeCDBreak(cd, '2026-12-15'))
+      expect(result.recommendation).toBe('break')
+    }
+  })
+
+  it('puts the break-even date the same number of days out across a DST change', () => {
+    // 91 days from 2027-03-01 is 2027-05-31; local day arithmetic across the
+    // 14 March clock change landed a day early in Chicago.
+    const cd = makeCD({
+      purchaseDate: '2026-03-01',
+      maturityDate: '2028-03-01',
+      earlyWithdrawalPenaltyMonths: 3,
+    })
+    for (const tz of ['UTC', 'America/Chicago', 'Pacific/Auckland']) {
+      const date = inTimezone(tz, () =>
+        calculateBreakEvenDate(cd, '2027-03-01')
+      )
+      expect(date).toBe('2027-05-31')
+    }
+  })
+})

@@ -6,11 +6,15 @@ function daysBetween(dateA: string, dateB: string): number {
   return Math.round((b.getTime() - a.getTime()) / (1000 * 60 * 60 * 24))
 }
 
+// Dates are YYYY-MM-DD text, parsed as midnight UTC. Read the year and month
+// from the text (or with UTC getters): local getFullYear()/getMonth() give the
+// previous month in a US timezone whenever the date is the 1st.
 function monthsBetween(dateA: string, dateB: string): number {
   const a = new Date(dateA)
   const b = new Date(dateB)
   return (
-    (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth())
+    (b.getUTCFullYear() - a.getUTCFullYear()) * 12 +
+    (b.getUTCMonth() - a.getUTCMonth())
   )
 }
 
@@ -41,7 +45,7 @@ export function calculateBreakEvenDate(cd: CD, asOfDate: string): string {
 
   const daysToRecover = Math.ceil(penalty / dailyInterest)
   const breakEven = new Date(asOfDate)
-  breakEven.setDate(breakEven.getDate() + daysToRecover)
+  breakEven.setUTCDate(breakEven.getUTCDate() + daysToRecover)
 
   const maturity = new Date(cd.maturityDate)
   if (breakEven > maturity) return cd.maturityDate
