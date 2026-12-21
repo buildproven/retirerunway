@@ -4,9 +4,8 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 // NFR-07 (BUI-2417): knip reports a package that a file imports but package.json
-// does not list. js-yaml (CI workflow tests) and @next/env (production-readiness
-// script) were only present as transitive packages, so a change in their parent
-// could remove them without any check failing.
+// does not list. js-yaml (CI workflow tests) was only present as a transitive
+// package, so a change in its parent could remove it without any check failing.
 const root = resolve(__dirname, '../../..')
 const read = (path: string): string => readFileSync(resolve(root, path), 'utf8')
 
@@ -30,60 +29,29 @@ const ciTests = [
 ]
 
 describe('NFR-07 direct devDependencies for imported tooling packages', () => {
-  it.each(['js-yaml', '@next/env'])(
-    'declares %s as a direct devDependency',
-    name => {
-      expect(pkg.devDependencies?.[name]).toMatch(/^\^\d+\.\d+\.\d+$/)
-    }
-  )
+  it('declares js-yaml as a direct devDependency', () => {
+    expect(pkg.devDependencies?.['js-yaml']).toMatch(/^\^\d+\.\d+\.\d+$/)
+  })
 
   it('keeps js-yaml on the same range as its override', () => {
     // npm refuses an install when a direct range conflicts with an override.
     expect(pkg.devDependencies?.['js-yaml']).toBe(pkg.overrides?.['js-yaml'])
   })
 
-  it('keeps @next/env on the range that next depends on', () => {
-    const nextRange = pkg.dependencies?.next
-    const envRange = pkg.devDependencies?.['@next/env']
-    expect(nextRange).toBeDefined()
-    expect(envRange).toBe(nextRange)
-  })
-
-  it('records both packages in the lockfile root devDependencies', () => {
-    const rootEntry = lock.packages['']
-    expect(rootEntry.devDependencies?.['js-yaml']).toBe(
+  it('records js-yaml in the lockfile root devDependencies', () => {
+    expect(lock.packages[''].devDependencies?.['js-yaml']).toBe(
       pkg.devDependencies?.['js-yaml']
     )
-    expect(rootEntry.devDependencies?.['@next/env']).toBe(
-      pkg.devDependencies?.['@next/env']
-    )
   })
 
-  it('has a lockfile package entry for each, at a version its range allows', () => {
-    const versionOf = (name: string): string | undefined =>
-      lock.packages[`node_modules/${name}`]?.version
-    const jsYaml = versionOf('js-yaml')
-    const nextEnv = versionOf('@next/env')
-    expect(jsYaml).toMatch(/^5\./)
-    expect(nextEnv).toMatch(/^16\./)
-  })
-
-  it('does not mark @next/env dev-only, because next needs it at runtime', () => {
-    expect(lock.packages['node_modules/@next/env']?.dev).toBeUndefined()
+  it('has a lockfile entry for js-yaml at a version its range allows', () => {
+    expect(lock.packages['node_modules/js-yaml']?.version).toMatch(/^5\./)
   })
 
   it('lists every package the importing files require', () => {
-    const declared = new Set([
-      ...Object.keys(pkg.dependencies ?? {}),
-      ...Object.keys(pkg.devDependencies ?? {}),
-    ])
     for (const file of ciTests) {
       expect(read(file), file).toContain("from 'js-yaml'")
     }
-    expect(read('scripts/production-readiness.js')).toContain(
-      "require('@next/env')"
-    )
-    expect(declared.has('js-yaml')).toBe(true)
-    expect(declared.has('@next/env')).toBe(true)
+    expect(Object.keys(pkg.devDependencies ?? {})).toContain('js-yaml')
   })
 })

@@ -2,12 +2,12 @@ import type { NextConfig } from 'next'
 
 const ContentSecurityPolicy = `
   default-src 'self';
-  script-src 'self' 'unsafe-eval' 'unsafe-inline' https://js.stripe.com;
+  script-src 'self';
   style-src 'self' 'unsafe-inline';
   img-src 'self' data: blob: https:;
   font-src 'self' data:;
-  connect-src 'self' https://*.supabase.co https://api.stripe.com https://api.anthropic.com https://api.openai.com https://api.perplexity.ai;
-  frame-src 'self' https://js.stripe.com https://hooks.stripe.com;
+  connect-src 'self';
+  frame-src 'none';
   frame-ancestors 'none';
   form-action 'self';
   base-uri 'self';
@@ -24,15 +24,14 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     '/api/mcp': ['./skills/plan/SKILL.md'],
   },
-  images: {
-    formats: ['image/avif', 'image/webp'],
-  },
-  // The legacy marketing and legal pages are retired: the terms, disclaimer
-  // and privacy notice live on the static site (site/terms.html, FR-20,
+  // The old browser app and its marketing and legal pages are retired: this
+  // deployment serves only the MCP endpoint and its OAuth routes. The landing
+  // page, terms and privacy notice live on the static site (site/, FR-20,
   // NFR-04), so old links land on the current text.
   async redirects() {
     const site = 'https://retirerunway.buildproven.ai'
     return [
+      { source: '/', destination: site, permanent: true },
       { source: '/terms', destination: `${site}/terms`, permanent: true },
       { source: '/privacy', destination: `${site}/#privacy`, permanent: true },
       ...['/about', '/faq', '/features', '/pricing'].map(source => ({

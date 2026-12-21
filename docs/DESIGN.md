@@ -6,28 +6,24 @@ are recorded as ADRs in [decisions/](decisions/).
 
 ## 1. Shape
 
-A Next.js 16 App Router app around one pure TypeScript engine. The main
+A Next.js 16 App Router deployment around one pure TypeScript engine. The only
 surface is the MCP server (`src/mcp`, FR-23): Claude calls its tools over
 stdio (Claude Code) or HTTP (`/api/mcp`, signed in through the owner-only
 OAuth server), the tools run the engine and stamp every result, and the
-owner's data lives in a private GitHub repo or a local folder. The original
-browser app is frozen; it runs the same engine in the browser. Other server
-routes are optional: AI narration, auth and sync, Plaid, the public API and
-(disabled) billing. The landing page (`site/`) is static and ships with the
-open-source copy.
+owner's data lives in a private GitHub repo or a local folder. The deployment
+serves nothing else; every other path redirects to the static landing page
+(`site/`, with its terms and privacy notice), which ships with the open-source
+copy. The original browser app (UI, stores, services, AI narration, Supabase
+sync, Plaid, the public API and the disabled billing) was retired on
+2026-12-21.
 
 ```
-UI (src/app, src/components)  ──►  stores (src/store, Zustand)
-        │                                   │
-        ▼                                   ▼
-services (src/services)  ──►  engine (src/engine)   ◄── skill CLIs (skills/plan)
-        │                       ├─ plan/   transition planner   (FR-01..FR-12)
-        │                       └─ *.ts    portfolio tools      (FR-13, FR-14)
-        ▼
-API routes (src/app/api) ─► lib (rate limit, validation, auth) ─► Supabase / Stripe / Plaid
-        │
-        ▼
-src/ai  narration (BYOK adapter, prompts) — consumes engine output only
+Claude ──► /api/mcp (src/app/api/mcp) ─► rate limit (src/lib) ─► MCP server (src/mcp)
+                                                                     │
+skill CLIs (skills/plan) ───────────────────────────────────────────►├─► engine (src/engine)
+                                                                     │     ├─ plan/  transition planner (FR-01..FR-12)
+                                                                     │     └─ *.ts   portfolio tools    (FR-13, FR-14)
+                                                                     └─► user store: local folder or private GitHub repo
 ```
 
 ## 2. Layers and rules
@@ -36,9 +32,8 @@ src/ai  narration (BYOK adapter, prompts) — consumes engine output only
 | ----------------- | ---------------------------------------------------------------------------------------------- | ------------- |
 | `src/engine`      | Pure, no I/O, no AI, no wall clock or `Math.random` on repeatable paths. Inputs are immutable. | NFR-01        |
 | `src/engine/plan` | The transition planner. Intake → `Scenario` → projection → stress suite → verdict.             | FR-01..FR-12  |
-| `src/ai`          | Receives engine results; produces prose only. Validation of any numbers stays in the engine.   | FR-15         |
-| `src/lib`         | `withRateLimit → withValidation → handler`; `withAuth` for user routes.                        | NFR-03        |
-| `src/app/api`     | Thin handlers. Stripe: verify signature, then parse. `/api/v1`: bearer keys, fail closed.      | NFR-03, FR-18 |
+| `src/lib`         | Rate limiting, SSRF protection and value schemas shared by the MCP route and tools.            | NFR-03        |
+| `src/app`         | The MCP route, the OAuth routes and nothing else.                                              | FR-23, NFR-03 |
 | `skills/…`        | Same determinism contract plus a `provenance` block with canonical input hash and seed.        | FR-19, NFR-01 |
 | `src/mcp`         | MCP server, stdio and HTTP. Zod input schemas, engine calls, `provenance` stamp. No math.      | FR-23, NFR-01 |
 
@@ -51,10 +46,9 @@ and no scenario. Other engine errors return as MCP tool errors. Results reuse
 (`src/mcp/portfolio-tools.ts`, REQ-MCP-5..8) wrap the skill-script engine
 calls: `import_positions` (`parsePortfolioCSV`), `portfolio_analysis` (risk
 score, scenarios, ladder, alerts, CD analysis and, unless `includeMonteCarlo`
-is false, the seeded Monte Carlo result, as `/api/v1/analyze`),
-`tax_strategy` (Roth schedule, Rule of 55 and tax breakdown, with the
-`/api/v1/tax` defaults) and `trade_plan` (`generateTradePlan`). After the
-strict shape check they apply the `/api/v1` value rules from
+is false, the seeded Monte Carlo result),
+`tax_strategy` (Roth schedule, Rule of 55 and tax breakdown) and `trade_plan` (`generateTradePlan`). After the
+strict shape check they apply the value rules from
 `src/lib/validation-schemas.ts` and require a real calendar as-of date, and
 return `{ ok: false, errors: [{ field, message }] }` on a violation. The
 import as-of date comes from the `asOfDate` argument, else from the first CSV
@@ -475,32 +469,27 @@ portfolio IDs and report identity use 128-bit content hashes.
 
 ## 6. Failure and degradation
 
-- Missing Supabase config: routes return a generic 503; local analysis keeps
-  working (ADR-005, ADR-007).
 - Unsupported ACA region or unconfirmed divorced-spouse eligibility: validation
   rejects; no silent default.
 - CSV parsing never throws to the UI; it returns warnings (FR-13).
-- AI failure leaves all numbers intact; only the prose is missing (FR-15).
 
-## 7. Regulatory and distribution posture (NFR-04, NFR-05)
+## 7. Regulatory and distribution posture (NFR-04)
 
 Free and MIT-licensed. Output is labelled educational. The public terms and disclaimer are
 `site/terms.html` (publisher Vibe Build Lab LLC: not advice, no advisory or
 fiduciary relationship, results hypothetical, trade lists are the owner's own
 rules applied, as is, liability capped, Illinois law); the landing page links
-it from the nav, the hero, the Run it section and the footer. The app's old
-marketing and legal routes (`/about`, `/faq`, `/features`, `/pricing`,
-`/privacy`, `/terms`) are retired and redirect there (`next.config.ts`). Billing code exists but
-is off by default and gated by `SUBSCRIPTIONS_READY` / `SUBSCRIPTIONS_ENABLED`
-(ADR-004). Enabling it needs licensed-counsel review first.
+it from the nav, the hero, the Run it section and the footer. The deployment
+redirects `/` and the retired browser app's routes (`/about`, `/faq`,
+`/features`, `/pricing`, `/privacy`, `/terms`) there (`next.config.ts`).
+There is no billing; charging for it needs licensed-counsel review first.
 
 ## 8. SDLC
 
-| Stage            | Mechanism                                                                                           |
-| ---------------- | --------------------------------------------------------------------------------------------------- |
-| Requirements     | `REQUIREMENTS.md`, IDs                                                                              |
-| Design           | this file + `decisions/ADR-*`                                                                       |
-| Trace            | `traceability.json` → `TRACEABILITY.md`; `npm run traceability:check` (CI, NFR-09)                  |
-| Build gates      | `type-check`, `lint`, `format:check`, `test`, `security:audit`, `license:check`, Semgrep, gitleaks  |
-| Deploy readiness | `readiness:check`, `launch:smoke` (NFR-08)                                                          |
-| Change process   | Linear issue → branch + worktree → PR (`Closes BUI-xxx`) → CI → merge; `keel gate` where applicable |
+| Stage          | Mechanism                                                                                           |
+| -------------- | --------------------------------------------------------------------------------------------------- |
+| Requirements   | `REQUIREMENTS.md`, IDs                                                                              |
+| Design         | this file + `decisions/ADR-*`                                                                       |
+| Trace          | `traceability.json` → `TRACEABILITY.md`; `npm run traceability:check` (CI, NFR-09)                  |
+| Build gates    | `type-check`, `lint`, `format:check`, `test`, `security:audit`, `license:check`, Semgrep, gitleaks  |
+| Change process | Linear issue → branch + worktree → PR (`Closes BUI-xxx`) → CI → merge; `keel gate` where applicable |

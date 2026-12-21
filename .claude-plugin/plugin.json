@@ -1,7 +1,7 @@
 {
   "name": "retire-runway",
   "displayName": "RetireRunway",
-  "version": "1.22.1",
+  "version": "1.22.2",
   "description": "Deterministic retirement planning from your saved data: plans, Monte Carlo, portfolio risk, tax strategy and trade plans, computed by a tested engine.",
   "author": {
     "name": "BuildProven"

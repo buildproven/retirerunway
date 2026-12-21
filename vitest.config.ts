@@ -9,7 +9,6 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    setupFiles: ['./test/setup.ts'],
     // Builds the skill bundle once before any worker starts, so no two test
     // files race to rewrite skills/plan/dist (BUI-1452).
     globalSetup: ['./test/global-setup.ts'],
@@ -24,11 +23,6 @@ export default defineConfig({
     // BUI-2523); without it vitest starts about one worker per core and
     // three gates overload the host. Unset outside a gate: vitest default.
     maxWorkers: Number(process.env.KEEL_TEST_WORKERS) || undefined,
-    exclude: [
-      '**/node_modules/**',
-      '.next/**',
-      'tests/integration/**',
-      'tests/e2e/**',
-    ],
+    exclude: ['**/node_modules/**', '.next/**'],
   },
 })

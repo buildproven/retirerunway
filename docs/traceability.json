@@ -5,15 +5,11 @@
       "title": "Plan intake without prefilled values",
       "status": "implemented",
       "design": "DESIGN.md §3.1",
-      "code": [
-        "src/engine/plan/intake.ts",
-        "src/components/plan-intake-step.tsx"
-      ],
+      "code": ["src/engine/plan/intake.ts"],
       "tests": [
         "src/engine/plan/__tests__/intake.test.ts",
         "src/engine/plan/__tests__/intake-snapshot-balances.test.ts",
-        "src/engine/__tests__/nqdc-account.test.ts",
-        "src/components/__tests__/plan-intake-step.behavior.test.tsx"
+        "src/engine/__tests__/nqdc-account.test.ts"
       ]
     },
     {
@@ -112,14 +108,8 @@
       "title": "Plan comparison",
       "status": "implemented",
       "design": "DESIGN.md §3.6",
-      "code": [
-        "src/engine/plan/analysis-delta.ts",
-        "src/components/plan-results-step.tsx"
-      ],
-      "tests": [
-        "src/engine/plan/__tests__/analysis-delta.test.ts",
-        "src/components/__tests__/plan-results-step.behavior.test.tsx"
-      ]
+      "code": ["src/engine/plan/analysis-delta.ts"],
+      "tests": ["src/engine/plan/__tests__/analysis-delta.test.ts"]
     },
     {
       "id": "FR-12",
@@ -136,11 +126,7 @@
       "design": "DESIGN.md §6",
       "code": [
         "src/engine/csv-parser.ts",
-        "src/engine/plaid-mapper.ts",
         "src/engine/stable-id.ts",
-        "src/components/upload-step.tsx",
-        "src/components/manual-entry-form.tsx",
-        "src/app/api/plaid",
         "src/engine/holdings-paste.ts",
         "src/engine/target-date.ts"
       ],
@@ -149,10 +135,7 @@
         "src/engine/__tests__/csv-parser-preamble.test.ts",
         "src/engine/__tests__/csv-asset-class.test.ts",
         "src/engine/__tests__/nqdc-account.test.ts",
-        "src/engine/__tests__/plaid-mapper.test.ts",
         "src/engine/__tests__/stable-id.test.ts",
-        "src/components/__tests__/upload-step.behavior.test.tsx",
-        "src/app/api/plaid/__tests__/auth-boundary.test.ts",
         "src/engine/__tests__/holdings-paste.test.ts",
         "src/engine/__tests__/target-date.test.ts"
       ]
@@ -165,7 +148,6 @@
       "code": [
         "src/engine/scenarios.ts",
         "src/engine/monte-carlo.ts",
-        "src/engine/monte-carlo.worker.ts",
         "src/engine/portfolio-math.ts",
         "src/engine/config.ts",
         "src/engine/risk-scoring.ts",
@@ -176,17 +158,11 @@
         "src/engine/household.ts",
         "src/engine/alerts.ts",
         "src/engine/types.ts",
-        "src/services",
-        "src/hooks/use-monte-carlo-worker.ts",
-        "src/components/results-step.tsx",
-        "src/components/dashboard-step.tsx",
-        "src/components/profile-step.tsx",
         "src/engine/stats.ts"
       ],
       "tests": [
         "src/engine/__tests__/scenarios.test.ts",
         "src/engine/__tests__/monte-carlo.test.ts",
-        "src/engine/__tests__/monte-carlo-worker-parity.test.ts",
         "src/engine/__tests__/risk-scoring.test.ts",
         "src/engine/__tests__/trade-plan.test.ts",
         "src/engine/__tests__/minimal-trade.test.ts",
@@ -197,82 +173,10 @@
         "src/engine/__tests__/household.test.ts",
         "src/engine/__tests__/household-survivor.test.ts",
         "src/engine/__tests__/alerts.test.ts",
-        "src/engine/__tests__/alerts-determinism.test.ts",
         "src/engine/__tests__/income-gating.test.ts",
         "src/engine/__tests__/cash-flows.test.ts",
         "src/engine/__tests__/mortgage-payoff-ladder-risk-alerts.test.ts",
-        "src/services/__tests__/service-boundaries.test.ts",
-        "tests/unit/engine/types.test.ts",
-        "src/components/__tests__/profile-step.behavior.test.tsx"
-      ]
-    },
-    {
-      "id": "FR-15",
-      "title": "AI narration (BYOK)",
-      "status": "implemented",
-      "design": "DESIGN.md §2, §6",
-      "code": [
-        "src/ai",
-        "src/app/api/narrate",
-        "src/app/api/what-if",
-        "src/store/api-key-store.ts",
-        "src/components/narration-card.tsx",
-        "src/components/what-if-card.tsx"
-      ],
-      "tests": [
-        "src/app/api/narrate/__tests__/route.test.ts",
-        "src/app/api/what-if/__tests__/route.test.ts"
-      ]
-    },
-    {
-      "id": "FR-16",
-      "title": "Reports",
-      "status": "implemented",
-      "design": "DESIGN.md §5",
-      "code": ["src/engine/report-generator.ts"],
-      "tests": ["src/engine/__tests__/report-generator.test.ts"]
-    },
-    {
-      "id": "FR-17",
-      "title": "Optional persistence and sync",
-      "status": "implemented",
-      "design": "DESIGN.md §6",
-      "code": [
-        "src/lib/supabase",
-        "src/store/portfolio-store.ts",
-        "src/store/saved-scenarios-store.ts",
-        "src/store/auth-store.ts",
-        "src/hooks/use-portfolio-persistence.ts",
-        "src/components/portfolio-persistence.tsx",
-        "src/components/portfolio-persistence-provider.tsx",
-        "src/components/auth-card.tsx",
-        "src/components/auth-listener.tsx",
-        "src/components/sync-status-indicator.tsx",
-        "supabase/migrations/20260131_create_portfolios.sql",
-        "src/app/api/auth",
-        "src/lib/email.ts",
-        "src/app/api/email",
-        "src/emails"
-      ],
-      "tests": [
-        "src/lib/supabase/__tests__/portfolio-service.test.ts",
-        "tests/unit/store/portfolio-store.test.ts",
-        "src/components/__tests__/auth-config.behavior.test.tsx",
-        "src/app/api/auth/webhook/__tests__/route.test.ts",
-        "src/app/api/email/send-onboarding/__tests__/route.test.ts"
-      ],
-      "adr": ["ADR-005"]
-    },
-    {
-      "id": "FR-18",
-      "title": "Public API v1",
-      "status": "implemented",
-      "design": "DESIGN.md §2",
-      "code": ["src/app/api/v1", "src/lib/api-key-auth.ts"],
-      "tests": [
-        "src/app/api/v1/analyze/__tests__/route.test.ts",
-        "src/app/api/v1/tax/__tests__/route.test.ts",
-        "src/lib/__tests__/api-key-auth.test.ts"
+        "tests/unit/engine/types.test.ts"
       ]
     },
     {
@@ -294,15 +198,7 @@
       "title": "Landing, legal and trust pages",
       "status": "implemented",
       "design": "DESIGN.md §7",
-      "code": [
-        "src/app/page.tsx",
-        "site/index.html",
-        "site/terms.html",
-        "next.config.ts",
-        "src/components/landing-hero.tsx",
-        "src/components/financial-disclaimer.tsx",
-        "src/lib/utils.ts"
-      ],
+      "code": ["site/index.html", "site/terms.html", "next.config.ts"],
       "tests": ["src/app/__tests__/legal-pages.test.ts"]
     },
     {
@@ -310,32 +206,16 @@
       "title": "Plan outputs: bridge, milestones, lifetime chart, export",
       "status": "implemented",
       "design": "DESIGN.md §3",
-      "code": [
-        "src/engine/plan/summary.ts",
-        "src/components/plan-lifetime-chart.tsx",
-        "src/components/plan-results-step.tsx"
-      ],
-      "tests": [
-        "src/engine/plan/__tests__/summary.test.ts",
-        "src/components/__tests__/plan-results-step.behavior.test.tsx"
-      ]
+      "code": ["src/engine/plan/summary.ts"],
+      "tests": ["src/engine/plan/__tests__/summary.test.ts"]
     },
     {
       "id": "FR-22",
       "title": "Plan Monte Carlo (chance of success)",
       "status": "implemented",
       "design": "DESIGN.md §3",
-      "code": [
-        "src/engine/plan/monte-carlo.ts",
-        "src/engine/plan/monte-carlo.worker.ts",
-        "src/hooks/use-plan-monte-carlo-worker.ts",
-        "src/components/plan-monte-carlo-card.tsx",
-        "src/engine/stats.ts"
-      ],
-      "tests": [
-        "src/engine/plan/__tests__/monte-carlo.test.ts",
-        "src/components/__tests__/plan-monte-carlo-card.test.tsx"
-      ]
+      "code": ["src/engine/plan/monte-carlo.ts", "src/engine/stats.ts"],
+      "tests": ["src/engine/plan/__tests__/monte-carlo.test.ts"]
     },
     {
       "id": "FR-23",
@@ -498,7 +378,6 @@
         "src/engine/scenario-comparison.ts"
       ],
       "tests": [
-        "src/engine/__tests__/monte-carlo-worker-parity.test.ts",
         "src/engine/__tests__/stable-id.test.ts",
         "skills/plan/scripts/__tests__/provenance.test.ts",
         "skills/plan/scripts/__tests__/load-portfolio-as-of.test.ts",
@@ -520,7 +399,6 @@
       ],
       "tests": [
         "src/app/__tests__/legal-pages.test.ts",
-        "src/engine/__tests__/monte-carlo-worker-parity.test.ts",
         "src/mcp/__tests__/profile-store.test.ts",
         "src/mcp/__tests__/store-contract.test.ts"
       ]
@@ -533,26 +411,14 @@
       "code": [
         "src/lib/rate-limiter.ts",
         "src/lib/with-rate-limit.ts",
-        "src/lib/with-validation.ts",
-        "src/lib/with-auth.ts",
         "src/lib/validation-schemas.ts",
-        "src/lib/logger.ts",
-        "src/app/api/stripe/webhook",
-        "src/app/api/email",
-        "src/app/api/subscription",
         "src/mcp/http-auth.ts",
         "src/mcp/oauth-server.ts"
       ],
       "tests": [
         "src/lib/__tests__/rate-limiter.test.ts",
         "src/lib/__tests__/with-rate-limit.test.ts",
-        "src/lib/__tests__/with-validation.test.ts",
-        "src/lib/__tests__/with-auth.test.ts",
         "src/lib/__tests__/validation-schemas.test.ts",
-        "src/lib/__tests__/logger.test.ts",
-        "src/app/api/stripe/webhook/__tests__/route.test.ts",
-        "src/app/api/email/send-onboarding/__tests__/route.test.ts",
-        "src/app/api/subscription/__tests__/route.test.ts",
         "src/mcp/__tests__/http-entry.test.ts",
         "src/mcp/__tests__/oauth-server.test.ts",
         "src/mcp/__tests__/oauth-owner-id.test.ts",
@@ -565,41 +431,8 @@
       "title": "Regulatory posture",
       "status": "implemented",
       "design": "DESIGN.md §7",
-      "code": [
-        "src/components/financial-disclaimer.tsx",
-        "site/terms.html",
-        "site/index.html"
-      ],
+      "code": ["site/terms.html", "site/index.html"],
       "tests": ["src/app/__tests__/legal-pages.test.ts"]
-    },
-    {
-      "id": "NFR-05",
-      "title": "Billing off by default",
-      "status": "implemented",
-      "design": "DESIGN.md §7",
-      "code": [
-        "src/lib/subscription-access.ts",
-        "src/store/subscription-store.ts",
-        "src/app/api/stripe",
-        "src/app/api/subscription",
-        "supabase/migrations/20260811_create_subscriptions.sql"
-      ],
-      "tests": [
-        "src/lib/__tests__/subscription-access.test.ts",
-        "src/store/__tests__/subscription-store.test.ts",
-        "src/app/api/stripe/checkout/__tests__/route.test.ts",
-        "src/app/api/stripe/webhook/__tests__/persistence.test.ts",
-        "scripts/__tests__/production-readiness.test.ts"
-      ],
-      "adr": ["ADR-004"]
-    },
-    {
-      "id": "NFR-06",
-      "title": "Accessibility",
-      "status": "implemented",
-      "design": "DESIGN.md §8",
-      "code": ["src/components", "src/app/page.tsx"],
-      "tests": ["tests/accessibility.test.js"]
     },
     {
       "id": "NFR-07",
@@ -637,23 +470,6 @@
         "scripts/__tests__/minimatch-advisory.test.ts"
       ],
       "adr": ["ADR-008"]
-    },
-    {
-      "id": "NFR-08",
-      "title": "Deployment readiness",
-      "status": "implemented",
-      "design": "DESIGN.md §8",
-      "code": [
-        "scripts/production-readiness.js",
-        "scripts/launch-smoke.js",
-        "vercel.json"
-      ],
-      "tests": [
-        "scripts/__tests__/production-readiness.test.ts",
-        "scripts/__tests__/launch-smoke.test.ts",
-        "tests/e2e/smoke.test.js"
-      ],
-      "adr": ["ADR-007"]
     },
     {
       "id": "NFR-09",

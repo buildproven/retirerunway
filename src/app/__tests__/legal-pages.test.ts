@@ -37,20 +37,14 @@ describe('legal pages (FR-20, NFR-04)', () => {
     expect(text('site/index.html')).toContain('Vibe Build Lab LLC')
   })
 
-  it('the app redirects the retired legal and marketing pages to the site', async () => {
+  it('the app redirects the retired browser app and its pages to the site', async () => {
     const redirects = await nextConfig.redirects!()
     const to = Object.fromEntries(redirects.map(r => [r.source, r.destination]))
+    expect(to['/']).toBe('https://retirerunway.buildproven.ai')
     expect(to['/terms']).toBe('https://retirerunway.buildproven.ai/terms')
     expect(to['/privacy']).toBe('https://retirerunway.buildproven.ai/#privacy')
     for (const path of ['/about', '/faq', '/features', '/pricing']) {
       expect(to[path]).toBe('https://retirerunway.buildproven.ai')
     }
-  })
-
-  it('the in-app footer names the publisher and links the terms', () => {
-    const footer = text('src/components/financial-disclaimer.tsx')
-    expect(footer).toContain('Vibe Build Lab LLC')
-    expect(footer).toContain('https://retirerunway.buildproven.ai/terms')
-    expect(footer).not.toContain('FDIC')
   })
 })

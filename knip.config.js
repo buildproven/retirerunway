@@ -4,7 +4,6 @@ module.exports = {
   // Next.js routes are the application entry points. The old src/index entry
   // never existed, so Knip treated the entire application as unreachable.
   entry: [
-    'src/app/**/page.tsx',
     'src/app/**/route.ts',
     'tests/**/*.{test,spec}.{ts,tsx,js,jsx}',
     'scripts/**/*.{js,mjs,cjs}',
@@ -20,8 +19,6 @@ module.exports = {
     'scripts/**/*.{js,mjs,cjs}',
     'skills/**/*.{js,mjs,cjs}',
   ],
-  // These packages are imported from CSS, which Knip does not trace.
-  ignoreDependencies: ['tailwindcss', 'tw-animate-css'],
   // The shell subcommand in .husky/pre-push is `npm audit`, not a binary
   // dependency named audit.
   ignoreBinaries: ['audit'],

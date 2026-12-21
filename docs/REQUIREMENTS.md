@@ -29,19 +29,21 @@ while Claude only explains them. The planning loop follows the planner's
 sequence: understand (profile, snapshots, briefing), goals (profile `goals`),
 analyse (projections, verdict, earliest retirement age), recommend (levers,
 proposed rules), present (the plan review), implement (plan_check trades and
-tasks) and monitor (the monthly runway check). The original browser app is
-frozen: it still builds and its tests still run, and it computes in the
-browser.
+tasks) and monitor (the monthly runway check). The original browser app was
+retired on 2026-12-21: the deployment serves only the MCP endpoint and its
+OAuth routes, and the landing page, terms and privacy notice are the static
+site (`site/`, FR-20).
 
 **Distribution decision (2026-10-03):** the product is free (MIT-licensed). It
 produces outputs close to personalised investment recommendations ("suggested
 trades"), which can attract investment-adviser registration questions, and
-there is no licensed-counsel review on file. Paid checkout is therefore off by
-default (NFR-05), and all output is framed as educational modelling (NFR-04).
-Turning billing on needs legal sign-off first; this is a launch gate outside the
-codebase.
+there is no licensed-counsel review on file. There is no paid checkout (the
+billing code was removed with the browser app on 2026-12-21), and all output
+is framed as educational modelling under the public terms and disclaimer
+(NFR-04). Charging for it needs legal sign-off first; this is a launch gate
+outside the codebase.
 
-**Principle:** the LLM narrates; it never calculates (NFR-01, FR-15).
+**Principle:** the LLM narrates; it never calculates (NFR-01).
 
 ## 2. Functional requirements
 
@@ -194,28 +196,6 @@ retirement age (or the first projected year when that is past), after the
 payoff drop. A profile with none of these fields gives the same output as
 before.
 
-### FR-15 AI narration (BYOK)
-
-Optional narration of engine output using the user's own key or the server key.
-The narrator receives engine results and never produces numbers. Data-flow
-disclosures are accurate.
-
-### FR-16 Reports
-
-Markdown and print-to-PDF export with deterministic identity and explicit
-`asOf` / `generatedAt` inputs.
-
-### FR-17 Optional persistence and sync
-
-Local-only operation works with no backend. With Supabase configured, portfolios
-and scenarios sync under row-level security and degrade gracefully when the
-backend is unavailable.
-
-### FR-18 Public API v1
-
-`/api/v1/analyze` and `/api/v1/tax` use bearer API keys and fail closed (503) when
-no keys are configured.
-
 ### FR-19 Agent skill
 
 A Claude Code skill wraps the engine as CLIs with a provenance block (tool,
@@ -260,8 +240,7 @@ Carlo result. `import_positions` takes the as-of date from its `asOfDate`
 argument, else from the export date in the CSV, else leaves it out with the
 warning `no as-of date: pass asOfDate`; it never reads the system clock, and
 its stamp records the source (`input`, `csv` or `none`). The portfolio tools
-apply the `/api/v1` value rules and return the values `/api/v1/analyze` and
-`/api/v1/tax` compute.
+apply the value rules in `src/lib/validation-schemas.ts`.
 
 The server keeps one user's retirement facts on that user's machine, under
 `$RETIRE_RUNWAY_DATA_DIR` (default `~/.retire-runway`, an absolute path or
@@ -1125,15 +1104,6 @@ Output is framed as educational and hypothetical, not advice; a privacy
 notice and a terms and disclaimer page exist (no advisory or fiduciary
 relationship, no warranty, limited liability); no fiduciary claim is made.
 
-### NFR-05 Billing off by default
-
-Paid checkout and tier gating stay disabled until subscription persistence and
-release flags are deliberately enabled; readiness checks prove the flags.
-
-### NFR-06 Accessibility
-
-The customer-facing workflow passes axe checks at component level.
-
 ### NFR-07 Supply chain and delivery gates
 
 Type-check, lint, format, tests, dependency audit (production strict), secret
@@ -1151,11 +1121,6 @@ history holds only exported copies, never the private history. The release is au
 `Publish public copy` workflow runs the export (which fails on any denylist
 hit) and commits it with a deploy key held as the `PUBLIC_REPO_DEPLOY_KEY`
 secret; without the key it warns and skips.
-
-### NFR-08 Deployment readiness
-
-`readiness:check` and `launch:smoke` prove deploy structure and the public and
-protected route boundaries without printing secrets.
 
 ### NFR-09 Traceability
 
@@ -1178,6 +1143,5 @@ would reopen it as a new issue.
 
 ## 5. External launch gates (not provable from the repository)
 
-Production Supabase project and keys, Vercel production environment, and, if
-billing is ever enabled, licensed-counsel review and Stripe go-live. `npm run
-readiness:check` reports these as BLOCK until configured.
+The Vercel production environment (the owner-sign-in and data-repo variables in
+`.env.example`) and, if it is ever charged for, licensed-counsel review.
