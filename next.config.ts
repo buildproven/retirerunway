@@ -27,6 +27,21 @@ const nextConfig: NextConfig = {
   images: {
     formats: ['image/avif', 'image/webp'],
   },
+  // The legacy marketing and legal pages are retired: the terms, disclaimer
+  // and privacy notice live on the static site (site/terms.html, FR-20,
+  // NFR-04), so old links land on the current text.
+  async redirects() {
+    const site = 'https://retirerunway.buildproven.ai'
+    return [
+      { source: '/terms', destination: `${site}/terms`, permanent: true },
+      { source: '/privacy', destination: `${site}/#privacy`, permanent: true },
+      ...['/about', '/faq', '/features', '/pricing'].map(source => ({
+        source,
+        destination: site,
+        permanent: true,
+      })),
+    ]
+  },
   async headers() {
     return [
       {

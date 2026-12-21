@@ -8,7 +8,7 @@ name: Quality Checks
 #
 # The local gate stays fast. CI is the full safety net for this generator repo.
 
-# Docs are not path-ignored: docs/traceability.json and the marketing-claims
+# Docs are not path-ignored: docs/traceability.json and the legal-pages
 # tests make documentation a gated artifact, and a docs-only PR must still
 # report the required checks.
 # Minutes and failover (2026-10-14): no push trigger (the keel gate and the PR run already checked the tree that

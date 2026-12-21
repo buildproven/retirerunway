@@ -4,8 +4,14 @@
 // MCP URL (`aud`, RFC 8707), unexpired, and whose subject is the owner. It
 // never issues tokens; sign-in belongs to the authorization server.
 import type { AuthInfo } from '@modelcontextprotocol/server'
-import { createRemoteJWKSet, errors, jwtVerify } from 'jose'
-import type { JWTPayload } from 'jose'
+import {
+  calculateJwkThumbprint,
+  createLocalJWKSet,
+  createRemoteJWKSet,
+  errors,
+  jwtVerify,
+} from 'jose'
+import type { JWK, JWTPayload, JWTVerifyGetKey } from 'jose'
 
 export const ISSUER_ENV = 'RETIRE_RUNWAY_OAUTH_ISSUER'
 export const JWKS_URL_ENV = 'RETIRE_RUNWAY_OAUTH_JWKS_URL'
@@ -138,6 +144,53 @@ export function readAuthConfig(env: Env = process.env): Checked<AuthConfig> {
   }
 }
 
+// This deployment's own public key, when the authorization server runs in the
+// same deployment (the JWKS URL has the request's origin) and its private key
+// RETIRE_RUNWAY_OAUTH_SIGNING_KEY is set here. /oauth/jwks publishes exactly this
+// key (kid = RFC 7638 thumbprint), so verifying locally accepts the same tokens
+// and saves a call to the deployment's own JWKS route on every cold start.
+// Anything unusable falls back to the remote key set.
+const OWN_SIGNING_KEY_ENV = 'RETIRE_RUNWAY_OAUTH_SIGNING_KEY'
+const ownKeySets = new Map<string, JWTVerifyGetKey>()
+
+function ownKeySet(
+  env: Env,
+  jwksUrl: URL,
+  request: Request
+): JWTVerifyGetKey | undefined {
+  if (jwksUrl.origin !== new URL(request.url).origin) return undefined
+  const text = (env[OWN_SIGNING_KEY_ENV] ?? '').trim()
+  if (text === '') return undefined
+  const existing = ownKeySets.get(text)
+  if (existing) return existing
+  let jwk: unknown
+  try {
+    jwk = JSON.parse(text)
+  } catch {
+    return undefined
+  }
+  if (typeof jwk !== 'object' || jwk === null) return undefined
+  const { kty, crv, x, y } = jwk as Record<string, unknown>
+  if (
+    kty !== 'EC' ||
+    crv !== 'P-256' ||
+    typeof x !== 'string' ||
+    typeof y !== 'string'
+  ) {
+    return undefined
+  }
+  const publicJwk: JWK = { kty, crv, x, y }
+  const keys = calculateJwkThumbprint(publicJwk).then(kid =>
+    createLocalJWKSet({
+      keys: [{ ...publicJwk, kid, alg: 'ES256', use: 'sig' }],
+    })
+  )
+  const created: JWTVerifyGetKey = async (header, token) =>
+    (await keys)(header, token)
+  ownKeySets.set(text, created)
+  return created
+}
+
 // One remote key set per JWKS URL, so keys are fetched once and cached
 // across requests (jose refetches on an unknown key ID).
 const keySets = new Map<string, ReturnType<typeof createRemoteJWKSet>>()
@@ -234,12 +287,16 @@ export async function authorizeMcpRequest(
 
   let payload: JWTPayload
   try {
-    ;({ payload } = await jwtVerify(token, keySet(jwksUrl), {
-      issuer,
-      audience: mcpUrl,
-      algorithms: ALGORITHMS,
-      requiredClaims: ['sub', 'exp'],
-    }))
+    ;({ payload } = await jwtVerify(
+      token,
+      ownKeySet(env, jwksUrl, request) ?? keySet(jwksUrl),
+      {
+        issuer,
+        audience: mcpUrl,
+        algorithms: ALGORITHMS,
+        requiredClaims: ['sub', 'exp'],
+      }
+    ))
   } catch (error) {
     if (isTokenError(error)) {
       return { ok: false, response: challenge(metadataUrl) }

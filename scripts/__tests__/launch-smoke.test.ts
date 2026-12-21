@@ -13,12 +13,6 @@ const { fetchWithTimeout } = require('../launch-smoke.js') as {
 
 const pageMarkers: Record<string, string> = {
   '/': 'Know what to do',
-  '/features': 'Features',
-  '/pricing': 'Simple, Transparent Pricing',
-  '/faq': 'Frequently Asked Questions',
-  '/about': 'About RetireRunway',
-  '/privacy': 'Privacy Policy',
-  '/terms': 'Terms of Service',
 }
 
 function listen(
@@ -90,7 +84,7 @@ describe('launch smoke contract', () => {
 
   it('fails when a public route is unavailable', async () => {
     const { server, baseUrl } = await listen((request, response) => {
-      if (request.url === '/privacy') {
+      if (request.url === '/') {
         response.writeHead(404)
         response.end('missing')
         return
@@ -109,7 +103,7 @@ describe('launch smoke contract', () => {
     try {
       const result = await runSmoke(baseUrl, 'preview')
       expect(result.status).toBe(1)
-      expect(result.stderr).toContain('/privacy: expected 200, received 404')
+      expect(result.stderr).toContain('/: expected 200, received 404')
     } finally {
       await new Promise<void>(resolve => server.close(() => resolve()))
     }
@@ -170,8 +164,8 @@ describe('launch smoke contract', () => {
         response.end()
         return
       }
-      if (request.url === '/features') {
-        response.writeHead(302, { location: '/faq' })
+      if (request.url === '/') {
+        response.writeHead(302, { location: '/elsewhere' })
         response.end()
         return
       }
@@ -184,7 +178,7 @@ describe('launch smoke contract', () => {
     try {
       const result = await runSmoke(baseUrl)
       expect(result.status).toBe(1)
-      expect(result.stderr).toContain('/features: expected 200, received 302')
+      expect(result.stderr).toContain('/: expected 200, received 302')
     } finally {
       await new Promise<void>(resolve => server.close(() => resolve()))
     }

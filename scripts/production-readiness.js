@@ -8,8 +8,8 @@ const { loadEnvConfig } = require('@next/env')
 const STATIC_REQUIREMENTS = [
   ['vercel-config', 'vercel.json'],
   ['environment-template', '.env.example'],
-  ['privacy-route', 'src/app/privacy/page.tsx'],
-  ['terms-route', 'src/app/terms/page.tsx'],
+  ['privacy-section', 'site/index.html'],
+  ['terms-page', 'site/terms.html'],
   ['portfolio-migration', 'supabase/migrations/20260131_create_portfolios.sql'],
   [
     'subscription-migration',

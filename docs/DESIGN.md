@@ -484,7 +484,13 @@ portfolio IDs and report identity use 128-bit content hashes.
 
 ## 7. Regulatory and distribution posture (NFR-04, NFR-05)
 
-Free and MIT-licensed. Output is labelled educational. Billing code exists but
+Free and MIT-licensed. Output is labelled educational. The public terms and disclaimer are
+`site/terms.html` (publisher Vibe Build Lab LLC: not advice, no advisory or
+fiduciary relationship, results hypothetical, trade lists are the owner's own
+rules applied, as is, liability capped, Illinois law); the landing page links
+it from the nav, the hero, the Run it section and the footer. The app's old
+marketing and legal routes (`/about`, `/faq`, `/features`, `/pricing`,
+`/privacy`, `/terms`) are retired and redirect there (`next.config.ts`). Billing code exists but
 is off by default and gated by `SUBSCRIPTIONS_READY` / `SUBSCRIPTIONS_ENABLED`
 (ADR-004). Enabling it needs licensed-counsel review first.
 

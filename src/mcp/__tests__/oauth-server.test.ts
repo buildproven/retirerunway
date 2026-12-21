@@ -25,7 +25,11 @@ import { GET as jwksRoute } from '@/app/oauth/jwks/route'
 import { POST as registerRoute } from '@/app/oauth/register/route'
 import { POST as tokenRoute } from '@/app/oauth/token/route'
 import { authorizeMcpRequest } from '../http-auth'
-import { createHostedOAuthServer, createOAuthServer } from '../oauth-server'
+import {
+  createHostedOAuthServer,
+  createOAuthServer,
+  isAllowedRedirect,
+} from '../oauth-server'
 import type { OAuthServer } from '../oauth-server'
 
 const ISSUER = 'https://rr.example.test'
@@ -602,6 +606,62 @@ describe('REQ-MCP-28: only Claude redirects are accepted', () => {
       LOOPBACK_REDIRECT
     )
     expect(response.status).toBe(200)
+  })
+
+  it('accepts ChatGPT: a document that prefers private_key_jwt but lists none, with its hosted callback', async () => {
+    const chatgpt = 'https://chatgpt.com/connector/oauth/abc_123-XYZ'
+    clientDocument = {
+      client_id: CIMD_URL,
+      client_name: 'ChatGPT',
+      redirect_uris: [
+        chatgpt,
+        'https://chatgpt.com/connector_platform_oauth_redirect',
+      ],
+      token_endpoint_auth_method: 'private_key_jwt',
+      token_endpoint_auth_methods_supported: ['private_key_jwt', 'none'],
+    }
+    const { verifier, challenge } = pkce()
+    const signed = await signIn(OWNER, CIMD_URL, challenge, {
+      redirectUri: chatgpt,
+    })
+    expect(signed.code).toBeDefined()
+    expect(
+      signed.response.headers.get('location')?.startsWith(`${chatgpt}?`)
+    ).toBe(true)
+    const response = await exchange(
+      CIMD_URL,
+      signed.code ?? '',
+      verifier,
+      chatgpt
+    )
+    expect(response.status).toBe(200)
+  })
+
+  it.each([
+    ['another ChatGPT path', 'https://chatgpt.com/connector/oauth/a/b'],
+    ['an empty ChatGPT callback id', 'https://chatgpt.com/connector/oauth/'],
+    [
+      'a ChatGPT callback with a query',
+      'https://chatgpt.com/connector/oauth/abc?x=1',
+    ],
+    ['a look-alike host', 'https://chatgpt.com.evil.test/connector/oauth/abc'],
+  ])('refuses %s as a redirect', (_label, uri) => {
+    expect(isAllowedRedirect(uri)).toBe(false)
+  })
+
+  it('refuses a document that wants a secret and does not offer none', async () => {
+    clientDocument = {
+      client_id: CIMD_URL,
+      client_name: 'ChatGPT',
+      redirect_uris: [CLAUDE_REDIRECT],
+      token_endpoint_auth_method: 'private_key_jwt',
+      token_endpoint_auth_methods_supported: ['private_key_jwt'],
+    }
+    const response = await server.authorize(
+      authorizeRequest(authorizeParams(CIMD_URL, pkce().challenge))
+    )
+    expect(response.status).toBe(400)
+    expect(response.headers.get('location')).toBeNull()
   })
 
   it.each([

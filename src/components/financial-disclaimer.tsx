@@ -60,8 +60,16 @@ export function FinancialDisclaimer() {
         )}
 
         <p className="text-muted-foreground/60 mt-3 text-[10px]">
-          &copy; {new Date().getFullYear()} RetireRunway. For educational use
-          only. Not FDIC insured. Not a deposit. May lose value.
+          &copy; {new Date().getFullYear()} Vibe Build Lab LLC. For educational
+          use only. Not financial advice. Provided as is, without warranty. See
+          the{' '}
+          <a
+            href="https://retirerunway.buildproven.ai/terms"
+            className="underline"
+          >
+            terms and disclaimer
+          </a>
+          .
         </p>
       </div>
     </footer>

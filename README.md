@@ -11,8 +11,13 @@ Free under the [MIT License](LICENSE), with no paid tier. Site:
 [retirerunway.buildproven.ai](https://retirerunway.buildproven.ai).
 
 > Educational simulation, not investment, tax or legal advice. RetireRunway is
-> not a registered investment adviser. Check with a licensed professional
-> before you act on anything it shows you.
+> not a registered investment adviser, and using it creates no advisory or
+> fiduciary relationship. Every result is hypothetical; a trade list is your
+> own rules applied, not a recommendation, and you place every order. Check
+> with a licensed professional before you act on anything it shows you.
+> Provided as is, without warranty: see the
+> [terms and disclaimer](https://retirerunway.buildproven.ai/terms) and the
+> [licence](LICENSE).
 
 ## Use RetireRunway in Claude
 

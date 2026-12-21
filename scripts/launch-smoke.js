@@ -1,15 +1,9 @@
 #!/usr/bin/env node
 'use strict'
 
-const PUBLIC_ROUTES = [
-  ['/', 'Know what to do'],
-  ['/features', 'Features'],
-  ['/pricing', 'Simple, Transparent Pricing'],
-  ['/faq', 'Frequently Asked Questions'],
-  ['/about', 'About RetireRunway'],
-  ['/privacy', 'Privacy Policy'],
-  ['/terms', 'Terms of Service'],
-]
+// The legacy marketing and legal pages moved to the static site
+// (retirerunway.buildproven.ai); the app now only redirects them there.
+const PUBLIC_ROUTES = [['/', 'Know what to do']]
 
 const PROTECTED_ROUTE = '/api/subscription'
 const LOCAL_AUTH_CONFIGURATION_ERROR =

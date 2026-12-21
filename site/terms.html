@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Terms of use and disclaimer | RetireRunway</title>
+    <meta
+      name="description"
+      content="RetireRunway terms of use and disclaimer: an educational modelling tool, not investment, tax or legal advice."
+    />
+    <style>
+      @font-face {
+        font-family: 'Barlow';
+        src: url('fonts/barlow-latin-400-normal.woff2') format('woff2');
+        font-weight: 400;
+        font-style: normal;
+        font-display: swap;
+      }
+
+      @font-face {
+        font-family: 'Barlow';
+        src: url('fonts/barlow-latin-400-italic.woff2') format('woff2');
+        font-weight: 400;
+        font-style: italic;
+        font-display: swap;
+      }
+
+      @font-face {
+        font-family: 'Barlow';
+        src: url('fonts/barlow-latin-500-normal.woff2') format('woff2');
+        font-weight: 500;
+        font-style: normal;
+        font-display: swap;
+      }
+
+      @font-face {
+        font-family: 'Barlow';
+        src: url('fonts/barlow-latin-600-normal.woff2') format('woff2');
+        font-weight: 600;
+        font-style: normal;
+        font-display: swap;
+      }
+
+      @font-face {
+        font-family: 'Barlow Semi Condensed';
+        src: url('fonts/barlow-semi-condensed-latin-500-normal.woff2')
+          format('woff2');
+        font-weight: 500;
+        font-style: normal;
+        font-display: swap;
+      }
+
+      @font-face {
+        font-family: 'Barlow Semi Condensed';
+        src: url('fonts/barlow-semi-condensed-latin-600-normal.woff2')
+          format('woff2');
+        font-weight: 600;
+        font-style: normal;
+        font-display: swap;
+      }
+
+      @font-face {
+        font-family: 'Barlow Semi Condensed';
+        src: url('fonts/barlow-semi-condensed-latin-700-normal.woff2')
+          format('woff2');
+        font-weight: 700;
+        font-style: normal;
+        font-display: swap;
+      }
+
+      :root {
+        --paper: #f4f7f8;
+        --paper-deep: #e6edf0;
+        --ink: #1b2a3a;
+        --slate: #5b6b7a;
+        --rule: #c9d4da;
+        --magenta: #a3166f;
+        --runway: #3a4652;
+        --yellow: #e8b931;
+        --display: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;
+        --body: 'Barlow', 'Helvetica Neue', Arial, sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--body);
+        font-size: 17px;
+        line-height: 1.55;
+        -webkit-text-size-adjust: 100%;
+      }
+
+      body {
+        margin: 0;
+      }
+
+      a {
+        color: var(--ink);
+        text-decoration-color: var(--magenta);
+        text-underline-offset: 3px;
+      }
+
+      a:hover {
+        color: var(--magenta);
+      }
+
+      :focus-visible {
+        outline: 3px solid var(--magenta);
+        outline-offset: 3px;
+      }
+
+      .wrap {
+        max-width: 1160px;
+        margin: 0 auto;
+        padding: 0 28px;
+      }
+
+      /* Header */
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 22px 0;
+      }
+
+      .mark {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-family: var(--display);
+        font-weight: 700;
+        font-size: 1.3rem;
+        letter-spacing: 0.01em;
+        text-decoration: none;
+      }
+
+      .top nav {
+        display: flex;
+        gap: 22px;
+        font-size: 0.95rem;
+      }
+
+      /* Hero */
+      .hero {
+        display: grid;
+        grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+        gap: 56px;
+        align-items: start;
+        padding: 36px 0 72px;
+      }
+
+      h1 {
+        font-family: var(--display);
+        font-weight: 700;
+        font-size: clamp(2.6rem, 5.4vw, 4.3rem);
+        line-height: 0.98;
+        letter-spacing: -0.01em;
+        margin: 8px 0 24px;
+      }
+
+      .lede {
+        font-size: 1.15rem;
+        max-width: 34em;
+        margin: 0 0 30px;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 22px;
+      }
+
+      .btn {
+        display: inline-block;
+        font-family: var(--display);
+        font-weight: 600;
+        font-size: 1.08rem;
+        padding: 11px 20px;
+        border: 2px solid var(--ink);
+        text-decoration: none;
+        border-radius: 3px;
+      }
+
+      .btn.primary {
+        background: var(--ink);
+        color: var(--paper);
+      }
+
+      .btn.primary:hover {
+        background: var(--magenta);
+        border-color: var(--magenta);
+        color: #fff;
+      }
+
+      .fine {
+        color: var(--slate);
+        font-size: 0.9rem;
+        margin: 0;
+      }
+
+      /* Demo panel: an approach chart above a transcript */
+      .demo {
+        background: #fff;
+        border: 1px solid var(--rule);
+        border-radius: 4px;
+        box-shadow: 0 1px 0 var(--rule);
+      }
+
+      .demo-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 16px;
+        padding: 14px 18px 0;
+      }
+
+      .demo-head h2 {
+        font-family: var(--display);
+        font-weight: 600;
+        font-size: 1.05rem;
+        margin: 0;
+      }
+
+      .replay {
+        font: inherit;
+        font-size: 0.88rem;
+        background: none;
+        border: 1px solid var(--rule);
+        border-radius: 3px;
+        padding: 4px 10px;
+        color: var(--ink);
+        cursor: pointer;
+      }
+
+      .replay:hover {
+        border-color: var(--ink);
+      }
+
+      .chart {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+
+      .chart text {
+        font-family: var(--body);
+        font-size: 11px;
+        fill: var(--slate);
+      }
+
+      .chart .axis {
+        stroke: var(--rule);
+      }
+
+      .chart .band {
+        fill: var(--ink);
+        opacity: 0;
+        transition: opacity 900ms ease;
+      }
+
+      .chart .median,
+      .chart .poor {
+        fill: none;
+        stroke-width: 2.25;
+        stroke-linejoin: round;
+      }
+
+      .chart .median {
+        stroke: var(--ink);
+      }
+
+      .chart .poor {
+        stroke: var(--magenta);
+        stroke-dasharray: none;
+      }
+
+      .chart .callout {
+        opacity: 0;
+        transition: opacity 500ms ease 200ms;
+      }
+
+      .chart.drawn .band {
+        opacity: 0.1;
+      }
+
+      .chart.drawn .callout {
+        opacity: 1;
+      }
+
+      .chart .runway-num {
+        font-family: var(--display);
+        font-weight: 700;
+        font-size: 15px;
+        fill: #fff;
+      }
+
+      .chart .label-strong {
+        fill: var(--ink);
+        font-weight: 600;
+      }
+
+      .chart .label-magenta {
+        fill: var(--magenta);
+        font-weight: 600;
+      }
+
+      .log {
+        border-top: 1px solid var(--rule);
+        padding: 14px 18px 18px;
+        height: 360px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+
+      .turn {
+        margin: 0 0 12px;
+      }
+
+      .who {
+        font-family: var(--display);
+        font-weight: 600;
+        font-size: 0.85rem;
+        color: var(--slate);
+        display: block;
+      }
+
+      .q {
+        font-weight: 500;
+      }
+
+      .a {
+        margin: 2px 0 0;
+      }
+
+      .strip {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 2px 12px;
+        margin: 6px 0 8px;
+        padding: 6px 10px 6px 12px;
+        border-left: 4px solid var(--runway);
+        background: var(--paper);
+        font-size: 0.8rem;
+        line-height: 1.4;
+        color: var(--slate);
+        transition:
+          border-color 250ms ease,
+          background 250ms ease;
+      }
+
+      .strip b {
+        color: var(--ink);
+        font-weight: 600;
+      }
+
+      .strip .hash {
+        font-variant-numeric: tabular-nums;
+        word-break: break-all;
+      }
+
+      .strip.lit {
+        border-left-color: var(--magenta);
+        background: #f8eaf3;
+      }
+
+      .fig {
+        font: inherit;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        color: var(--ink);
+        background: none;
+        border: 0;
+        padding: 0;
+        border-bottom: 2px dotted var(--magenta);
+        cursor: pointer;
+      }
+
+      .fig:hover,
+      .fig[aria-pressed='true'] {
+        color: var(--magenta);
+      }
+
+      .bars {
+        display: grid;
+        grid-template-columns: max-content 1fr max-content;
+        gap: 6px 10px;
+        align-items: center;
+        margin: 8px 0 4px;
+        font-size: 0.88rem;
+      }
+
+      .bar {
+        height: 10px;
+        background: var(--paper-deep);
+        border-radius: 2px;
+        overflow: hidden;
+      }
+
+      .bar span {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: var(--ink);
+        transition: width 800ms ease;
+      }
+
+      .bar.go span {
+        background: var(--slate);
+      }
+
+      .hint {
+        color: var(--slate);
+        font-size: 0.85rem;
+        margin: 10px 0 0;
+      }
+
+      .demo-foot {
+        color: var(--slate);
+        font-size: 0.85rem;
+        margin: 12px 2px 0;
+      }
+
+      /* Sections */
+      section.block {
+        border-top: 1px solid var(--rule);
+        padding: 56px 0;
+      }
+
+      .block-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+        gap: 56px;
+      }
+
+      h2.sec {
+        font-family: var(--display);
+        font-weight: 700;
+        font-size: 2rem;
+        line-height: 1.05;
+        margin: 0 0 12px;
+      }
+
+      .sec-lede {
+        margin: 0;
+        max-width: 30em;
+      }
+
+      dl.facts {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 26px 40px;
+        margin: 0;
+      }
+
+      dl.facts dt {
+        font-family: var(--display);
+        font-weight: 600;
+        font-size: 1.15rem;
+        margin-bottom: 4px;
+      }
+
+      dl.facts dd {
+        margin: 0;
+      }
+
+      pre {
+        background: var(--ink);
+        color: #e9eff2;
+        padding: 18px 20px;
+        border-radius: 4px;
+        overflow-x: auto;
+        font-size: 0.85rem;
+        line-height: 1.6;
+        margin: 0 0 16px;
+      }
+
+      .prose p {
+        margin: 0 0 14px;
+        max-width: 38em;
+      }
+
+      code {
+        font-size: 0.9em;
+      }
+
+      footer {
+        border-top: 1px solid var(--rule);
+        padding: 32px 0 48px;
+        color: var(--slate);
+        font-size: 0.9rem;
+      }
+
+      footer p {
+        margin: 0 0 8px;
+        max-width: 48em;
+      }
+
+      @media (max-width: 900px) {
+        .hero,
+        .block-grid {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 32px;
+        }
+
+        .hero {
+          padding-top: 16px;
+        }
+      }
+
+      @media (max-width: 600px) {
+        html {
+          font-size: 16px;
+        }
+
+        .wrap {
+          padding: 0 18px;
+        }
+
+        dl.facts {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        /* The chart scales down to about 60%: keep its labels readable. */
+        .chart text {
+          font-size: 17px;
+        }
+
+        .chart .runway-num {
+          font-size: 22px;
+        }
+
+        .chart .tick-minor {
+          display: none;
+        }
+
+        .top nav a.gh {
+          display: none;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .chart .band,
+        .chart .callout,
+        .bar span,
+        .strip {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="wrap top">
+      <a class="mark" href="./" aria-label="RetireRunway home">
+        <svg width="30" height="22" viewBox="0 0 30 22" aria-hidden="true">
+          <rect x="0" y="0" width="30" height="22" rx="2" fill="#3a4652" />
+          <rect x="4" y="10" width="5" height="2" fill="#fff" />
+          <rect x="12.5" y="10" width="5" height="2" fill="#fff" />
+          <rect x="21" y="10" width="5" height="2" fill="#fff" />
+          <rect x="2" y="2" width="2" height="18" fill="#e8b931" />
+        </svg>
+        RetireRunway
+      </a>
+      <nav aria-label="Main">
+        <a href="./#run">Run it</a>
+        <a href="./#privacy">Privacy</a>
+        <a href="terms">Terms</a>
+        <a class="gh" href="https://github.com/buildproven/retirerunway"
+          >GitHub</a
+        >
+      </nav>
+    </header>
+
+    <main>
+      <div class="wrap hero" style="display: block">
+        <h1>Terms of use and disclaimer</h1>
+        <p class="lede">
+          The short version: RetireRunway is a free, educational modelling tool.
+          It is not advice. You check the results, you make the decisions, and
+          you place every order yourself.
+        </p>
+        <p class="fine">Last updated 21 December 2026.</p>
+      </div>
+
+      <section class="block" aria-labelledby="who-h">
+        <div class="wrap block-grid">
+          <div><h2 class="sec" id="who-h">Who we are</h2></div>
+          <div class="prose">
+            <p>
+              RetireRunway is made and published by Vibe Build Lab LLC, which
+              trades as BuildProven ("we", "us"). It is free and open source
+              under the MIT licence. By using this site, the RetireRunway
+              plugin, its connector or its code, you agree to these terms. If
+              you do not agree, do not use it.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="block" aria-labelledby="advice-h">
+        <div class="wrap block-grid">
+          <div><h2 class="sec" id="advice-h">Not advice</h2></div>
+          <div class="prose">
+            <p>
+              RetireRunway is for education and illustration only. Nothing it
+              shows, and nothing on this site, is investment, financial, tax,
+              legal, insurance, Social Security, Medicare or benefits advice,
+              and none of it is a recommendation that suits your personal
+              situation.
+            </p>
+            <p>
+              We are not a registered investment adviser, broker-dealer,
+              financial planner, accountant, tax preparer or law firm. Using
+              RetireRunway does not create an advisory, fiduciary or
+              professional relationship of any kind. Nothing here is an offer or
+              a solicitation to buy or sell any security or other product.
+            </p>
+            <p>
+              Talk to a licensed professional who knows your situation before
+              you act on anything RetireRunway shows you.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="block" aria-labelledby="outputs-h">
+        <div class="wrap block-grid">
+          <div><h2 class="sec" id="outputs-h">What the results are</h2></div>
+          <div class="prose">
+            <p>
+              Every projection, success rate, tax estimate, claiming age,
+              withdrawal order, rule check and trade list is a hypothetical
+              result, worked out from the figures you enter, the rules you set
+              and the model's assumptions. Where RetireRunway says something is
+              "due" or "recommended", it is applying your own rules to your own
+              figures. It is not us telling you to buy or sell anything.
+              RetireRunway never places, approves or submits a trade.
+            </p>
+            <p>
+              The models simplify the real world. Tax law, contribution limits,
+              Social Security, Medicare and ACA rules change, and the engine can
+              lag behind them. Market data, yields and forecasts come from third
+              parties and can be wrong or out of date. Monte Carlo results and
+              historical replays describe uncertainty; they are not forecasts,
+              and past returns do not predict future ones. Your real results
+              will differ, possibly by a lot.
+            </p>
+            <p>
+              Claude (or any other AI you connect) writes the explanations, and
+              an AI can misread or misstate a result even when the engine's
+              figure is right. Check any figure that matters against its stamp,
+              and against an independent source.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="block" aria-labelledby="you-h">
+        <div class="wrap block-grid">
+          <div><h2 class="sec" id="you-h">Your part</h2></div>
+          <div class="prose">
+            <p>
+              You are responsible for the figures you enter, for checking the
+              results, and for every decision you make. RetireRunway models US
+              federal rules and is meant for adults in the United States.
+            </p>
+            <p>
+              If you run or host your own copy, you are responsible for it: its
+              hosting, its sign-in settings, its keys and its data. Your use of
+              Claude, GitHub, Vercel and any other service is governed by that
+              service's own terms, which we do not control.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="block" aria-labelledby="liability-h">
+        <div class="wrap block-grid">
+          <div>
+            <h2 class="sec" id="liability-h">No warranty, limited liability</h2>
+          </div>
+          <div class="prose">
+            <p>
+              RetireRunway, this site and the code are provided "as is" and "as
+              available", without warranties of any kind, express or implied,
+              including any warranty of accuracy, completeness, fitness for a
+              particular purpose, merchantability or non-infringement. We do not
+              promise that it is error-free, current or always available.
+            </p>
+            <p>
+              To the fullest extent the law allows, Vibe Build Lab LLC, its
+              members and RetireRunway's contributors are not liable for any
+              loss or damage arising from your use of, or reliance on,
+              RetireRunway or anything it shows, including investment losses,
+              taxes, penalties, lost benefits, lost profits or lost data, and
+              any indirect, incidental, special, consequential or punitive
+              damages, even if told such loss was possible. Where liability
+              cannot be excluded, our total liability is limited to US$100.
+            </p>
+            <p>
+              You agree to indemnify Vibe Build Lab LLC and its members against
+              any claim, loss or cost arising from your use of RetireRunway,
+              your own copy of it, or your breach of these terms.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="block" aria-labelledby="general-h">
+        <div class="wrap block-grid">
+          <div><h2 class="sec" id="general-h">The rest</h2></div>
+          <div class="prose">
+            <p>
+              These terms are governed by the laws of the State of Illinois,
+              USA. If any part is found unenforceable, the rest still applies.
+              We may update these terms; the date at the top shows the latest
+              version, and using RetireRunway after a change means you accept
+              it. The code itself is also covered by its
+              <a
+                href="https://github.com/buildproven/retirerunway/blob/main/LICENSE"
+                >MIT licence</a
+              >. How your data is handled is set out under
+              <a href="./#privacy">Privacy</a>.
+            </p>
+            <p>
+              Questions: open an issue on
+              <a href="https://github.com/buildproven/retirerunway/issues"
+                >GitHub</a
+              >.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <p>
+          Built by <a href="https://buildproven.ai/builds">BuildProven</a>: one
+          tested AI use on real program work, every Thursday.
+          <a href="https://buildproven.ai/subscribe">Subscribe</a>.
+        </p>
+        <p>
+          Educational simulation, not investment, tax or legal advice.
+          RetireRunway is not a registered investment adviser. Check with a
+          licensed professional before you act on anything it shows you.
+        </p>
+        <p>
+          &copy; 2026 Vibe Build Lab LLC. MIT licence. Use is subject to these
+          terms.
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -221,10 +221,11 @@ no keys are configured.
 A Claude Code skill wraps the engine as CLIs with a provenance block (tool,
 version, canonical input hash, seed).
 
-### FR-20 Marketing, legal and trust pages
+### FR-20 Landing, legal and trust pages
 
-Landing, features, pricing, FAQ, about, privacy and terms pages whose claims match
-shipped behaviour.
+A static landing page (`site/`) with a privacy notice, and a terms and
+disclaimer page naming the publisher (Vibe Build Lab LLC), whose claims match
+shipped behaviour. The app's retired marketing and legal routes redirect there.
 
 ### FR-21 Plan outputs: bridge, milestones, lifetime chart, export
 
@@ -1120,8 +1121,9 @@ committed or logged.
 
 ### NFR-04 Regulatory posture
 
-Output is framed as educational and hypothetical, not advice; disclosure,
-privacy, and terms pages exist; no fiduciary claim is made.
+Output is framed as educational and hypothetical, not advice; a privacy
+notice and a terms and disclaimer page exist (no advisory or fiduciary
+relationship, no warranty, limited liability); no fiduciary claim is made.
 
 ### NFR-05 Billing off by default
 
