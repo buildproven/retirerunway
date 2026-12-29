@@ -24,7 +24,7 @@ describe('legal pages (FR-20, NFR-04)', () => {
       '"as is" and "as available"',
       'our total liability is limited to US$100',
       'You agree to indemnify',
-      'State of Illinois',
+      'State of Wyoming',
       'licensed professional',
     ]) {
       expect(terms).toContain(clause)

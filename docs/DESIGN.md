@@ -478,7 +478,7 @@ portfolio IDs and report identity use 128-bit content hashes.
 Free and MIT-licensed. Output is labelled educational. The public terms and disclaimer are
 `site/terms.html` (publisher Vibe Build Lab LLC: not advice, no advisory or
 fiduciary relationship, results hypothetical, trade lists are the owner's own
-rules applied, as is, liability capped, Illinois law); the landing page links
+rules applied, as is, liability capped, Wyoming law); the landing page links
 it from the nav, the hero, the Run it section and the footer. The deployment
 redirects `/` and the retired browser app's routes (`/about`, `/faq`,
 `/features`, `/pricing`, `/privacy`, `/terms`) there (`next.config.ts`).
