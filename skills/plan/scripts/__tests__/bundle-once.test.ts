@@ -10,10 +10,7 @@ import setup, { buildSkillBundle } from '../../../../test/global-setup'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(here, '..', '..', '..', '..')
-const bundleScript = resolve(
-  repoRoot,
-  'skills/plan/scripts/bundle.mjs'
-)
+const bundleScript = resolve(repoRoot, 'skills/plan/scripts/bundle.mjs')
 
 describe('skill bundle is built once per vitest run (BUI-1452)', () => {
   it('REQ-TEST-1: vitest.config.ts registers test/global-setup.ts as globalSetup', () => {

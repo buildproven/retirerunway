@@ -4,10 +4,7 @@ import { describe, it, expect } from 'vitest'
 import { matchAssetClass, parsePortfolioCSV } from '../csv-parser'
 
 const FIDELITY_2026_CSV = readFileSync(
-  resolve(
-    __dirname,
-    '../../../skills/plan/fixtures/csv/fidelity-2026.csv'
-  ),
+  resolve(__dirname, '../../../skills/plan/fixtures/csv/fidelity-2026.csv'),
   'utf8'
 )
 

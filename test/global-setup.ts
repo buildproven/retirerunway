@@ -7,10 +7,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const bundleScript = resolve(
-  repoRoot,
-  'skills/plan/scripts/bundle.mjs'
-)
+const bundleScript = resolve(repoRoot, 'skills/plan/scripts/bundle.mjs')
 
 export type BuildRunner = (command: string, args: string[]) => void
 

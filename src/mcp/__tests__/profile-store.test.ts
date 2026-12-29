@@ -36,13 +36,7 @@ import {
 } from '../user-store'
 
 const repoRoot = resolve(__dirname, '..', '..', '..')
-const fixtureDir = resolve(
-  repoRoot,
-  'skills',
-  'plan',
-  'fixtures',
-  'csv'
-)
+const fixtureDir = resolve(repoRoot, 'skills', 'plan', 'fixtures', 'csv')
 
 // Data directories the repo guard tests point inside the repo and skill folder.
 const REPO_PROBE_DIR = 'rr-user-data-test'

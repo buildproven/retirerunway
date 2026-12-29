@@ -406,10 +406,7 @@ describe('ladder account and sales already done (REQ-MCP-63)', () => {
 
 describe('a Fidelity positions file with brokered CDs (REQ-MCP-63)', () => {
   const csv = readFileSync(
-    join(
-      __dirname,
-      '../../../skills/plan/fixtures/csv/fidelity-cds.csv'
-    ),
+    join(__dirname, '../../../skills/plan/fixtures/csv/fidelity-cds.csv'),
     'utf8'
   )
   const parsed = parsePortfolioCSV(csv)
